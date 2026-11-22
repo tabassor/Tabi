@@ -37,7 +37,7 @@ Champs techniques non décrits là-bas (gérés par l'appli uniquement) :
 - **Même `id`, types différents** : le lieu garde l'id, l'autre élément est renommé `<type>-<id>`.
 - **Billets** : téléchargés sur l'appareil après chaque synchronisation (IndexedDB, clé `c:<id>`), pour être présentés sans réseau.
 
-Le mode auto choisit la marche si le trajet à pied dure au plus `trip.walkMax` minutes (20 par défaut), sinon les transports. Les itinéraires en transports en commun viennent de Google Maps (l'API Google ne les fournit pas pour le Japon). Tracés à pied : Valhalla (FOSSGIS), OSRM en secours ; entrées de métro et lieux : Overpass (OpenStreetMap).
+Le mode auto choisit la marche si le trajet à pied dure au plus `trip.walkMax` minutes (20 par défaut), sinon les transports. Les itinéraires en transports en commun viennent de NAVITIME (API « Route (totalnavi) » via RapidAPI, 500 requêtes par mois), avec une carte Google intégrée (Maps Embed) pour les voir ; les API d'itinéraire de Google ne les fournissent pas pour le Japon. Tracés à pied : Valhalla (FOSSGIS), OSRM en secours ; entrées de métro et lieux : Overpass (OpenStreetMap).
 
 ## Fonctions ajoutées (v20)
 
@@ -61,6 +61,16 @@ Cahier des charges : [`docs/lieux-lot1.md`](docs/lieux-lot1.md). Code : `lieux.j
 - **Scanner** : lecture du QR code (détecteur du navigateur, sinon jsQR embarqué) ou saisie du code.
 
 Bibliothèques embarquées : `vendor/qrcode.js` (Kazuhiko Arase, MIT), `vendor/jsQR.js` (Cosmo Wolfe, Apache 2.0, chargé seulement sans détecteur natif).
+
+## Frise du voyage (v26)
+
+Code : `frise.js`. Onglet Itinéraire, sélecteur « Liste | Frise ».
+
+- **Frise** en lecture seule, construite à partir des étapes, réservations et hôtels : un repère par jour (date, quartier ou ville, « nuit à … »), une couleur par tronçon (nuits consécutives dans la même ville), nom du tronçon toujours écrit.
+- **Résumé / Détail** : en résumé, 4 étapes marquantes par jour (réservées, puis activités, puis restaurants ; trajets exclus), les étapes à réserver ou en option toujours visibles ; dépliage jour par jour. Toucher une étape ouvre sa fiche.
+- **Pastilles** : ✓ vert réservé, ! rouge à réserver (avec « ouvre le … » en heure du Japon), ? violet option à décider ; compteur « N réservations à faire » qui filtre la frise. Une nuit sans hôtel compte comme à réserver (sauf nuit en transport). Champs `booking`, `bookingUrl`, `bookingOpens`, `options`, `private` (contrat v5), réglables dans la fiche d'étape (« Modifier » › Réservation).
+- **Téléphone** : verticale par défaut, horizontale avec le bouton ⇆ ou en tournant le téléphone ; horizontale par défaut sur grand écran. Le jour courant est centré à l'ouverture pendant le voyage.
+- **Imprimer** : A4 ou A3 paysage, B4 paysage (format japonais 257 × 364 mm) ; une page de vue d'ensemble puis une page de détail par tronçon. Jamais imprimés : adresses, numéros de réservation, téléphones, liens, étapes et réservations privées, lieux privés. Fenêtre d'impression du navigateur, sans dépendance ; Safari sur iPhone ne respecte pas toujours le format du papier.
 
 ## Identité graphique (v21)
 

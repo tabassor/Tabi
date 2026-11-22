@@ -88,7 +88,7 @@ Photos : éléments `media` existants, avec `lieuId` et `visiteId` en plus. Capt
 
 ## 6. Pour Claude
 
-Le contrat `drive-readme.md` (v3) décrit `lieu` et `visite`. Claude peut créer des lieux repérés (`by: "Claude"`), avec la source de l'idée ; il ne crée pas de visite (une visite est vécue).
+Le contrat `drive-readme.md` (v3 à ce lot, v5 aujourd’hui) décrit `lieu` et `visite`. Claude peut créer des lieux repérés (`by: "Claude"`), avec la source de l'idée ; il ne crée pas de visite (une visite est vécue).
 
 ## 7. Critères d'acceptation
 

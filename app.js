@@ -6,6 +6,7 @@ import { idb } from './store.js';
 import { KIND_ICONS } from './icons.js';
 import { walkRoute, transitNear, poisAlong, shapeCoords, navitimeRoutes, translateNames, translateGate, googleAutocomplete, googlePlace, kindFromGoogle, googleNearby, osmNearby, kindFromOsmTags } from './routes.js';
 import { installLieux } from './lieux.js';
+import { installFrise } from './frise.js';
 
 /* ================= utilitaires ================= */
 const $ = s => document.querySelector(s);
@@ -610,7 +611,7 @@ function updateMap(){
   if (!M.el) return;
   ensureEngine();
   if (!M.eng) return;
-  if (S.view === 'itin'){ updateOverview(); return; }
+  if (S.view === 'itin'){ if (!FR.active()) updateOverview(); return; }
   if (S.view === 'lieux'){ L.updateLibMap(); return; }
   const day = currentDay();
   mapTools([
@@ -850,6 +851,7 @@ function switchDay(d){
 }
 function switchView(k){ if (S.view === k){ window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); return; } transit(() => { S.view = k; LS.set('tabi.view', k); window.scrollTo(0, 0); }, 'fade'); }
 function viewItin(){
+  if (FR.active()) return [FR.switcher(), ...FR.viewFrise()];
   const t = trip(); const ds = tripDays(); const td = todayIso();
   const allP = places().filter(p => p.day && ds.includes(p.day));
   const cities = [...new Set(hotelStays().map(st => st.b.city).filter(Boolean))];
@@ -878,6 +880,7 @@ function viewItin(){
   });
   const ideas = placesOf(null).length;
   return [
+    FR.switcher(),
     h('div', { class: 'split' },
       h('div', { class: 'map-col' }, mapPanel()),
       h('div', null,
@@ -1702,7 +1705,7 @@ function openPlace(id){
     return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.name },
       sheetHead(p.name, close),
       h('div', { class: 'sec' },
-        h('div', { class: 'row' }, kindChip(p.kind), h('span', { class: 'chip' }, p.day ? fmtDay(p.day) : 'Idée'),
+        h('div', { class: 'row' }, kindChip(p.kind), h('span', { class: 'chip' }, p.day ? fmtDay(p.day) : 'Idée'), FR.stateChip(p), p.private ? h('span', { class: 'chip' }, 'Privé') : null,
           p.status === 'visited' ? h('span', { class: 'chip solid' }, 'Visité' + (p.visitedAt ? ' · ' + fmtDay(isoDay(new Date(p.visitedAt))) + ' ' + fmtTime(p.visitedAt) : '') + (p.visitedBy ? ' · ' + p.visitedBy : '')) : null,
           p.addedDuring ? h('span', { class: 'chip warn' }, 'Ajouté en route') : null),
         p.pin ? h('div', { class: 'muted small' }, '📍 Pointé sur place le ' + fmtDay(isoDay(new Date(p.pin.at))) + ' à ' + fmtTime(p.pin.at) + (p.pin.acc ? ' · précision ± ' + Math.round(p.pin.acc) + ' m' : '')) : null,
@@ -1730,6 +1733,7 @@ function openPlace(id){
             nameJa: String(fd.get('nameJa') || '').trim() || null, addressJa: String(fd.get('addressJa') || '').trim() || null, phone: String(fd.get('phone') || '').trim() || null };
           if (fd.has('tabelogUrl')){ upd.tabelogUrl = String(fd.get('tabelogUrl') || '').trim() || null; upd.tabelogScore = String(fd.get('tabelogScore') || '').trim().replace('.', ',') || null; }
           if (link !== (p.mapsUrl || '')){ upd.mapsUrl = /^https?:\/\//.test(link) ? link : null; if (c){ upd.lat = c.lat; upd.lng = c.lng; upd.coordSource = /^https?:/.test(link) ? 'lien' : 'saisie'; } }
+          if (fd.has('booking')) Object.assign(upd, FR.readPlaceFields(fd));
           const nd = fd.get('day') || null; if (nd !== (p.day || null)){ upd.day = nd; upd.order = nextOrder(nd, upd.time, id); }
           document.activeElement && document.activeElement.blur();
           await save(upd, 'Enregistré');
@@ -1752,6 +1756,7 @@ function openPlace(id){
             h('label', { class: 'f' }, 'Lien Tabelog', h('input', { type: 'url', name: 'tabelogUrl', id: 'pe-tbl', value: p.tabelogUrl || '', placeholder: 'https://tabelog.com/…' })),
             h('label', { class: 'f' }, 'Note Tabelog', h('input', { type: 'text', name: 'tabelogScore', id: 'pe-tbs', inputmode: 'decimal', value: p.tabelogScore || '', placeholder: '3,65' }))) : null,
           h('label', { class: 'f' }, 'Lien Google Maps ou coordonnées', h('input', { type: 'text', name: 'link', id: 'pe-link', value: p.mapsUrl || '' })),
+          p.status !== 'suggested' ? FR.placeFields(p) : null,
           h('div', { class: 'muted small' }, num(p.lat) != null ? `Position ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} · source : ${({ lien: 'lien Google Maps', saisie: 'saisie', carte: 'placé sur la carte', osm: 'OpenStreetMap', estime: 'estimation' })[p.coordSource] || '?'}` : 'Pas de position.'),
           h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer'),
             h('button', { class: 'btn', type: 'button', onclick: () => startPlacing('Touche la carte pour repositionner « ' + p.name + ' »', c => save({ id, lat: c.lat, lng: c.lng, coordSource: 'carte' }, 'Position enregistrée')) }, 'Placer sur la carte'),
@@ -2081,7 +2086,7 @@ function openBooking(id){
     return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': b.title },
       sheetHead(b.title, close),
       h('div', { class: 'sec' },
-        h('div', { class: 'row' }, kindChip(b.kind), b.cancelled ? h('span', { class: 'chip warn' }, 'Annulée') : null, b.source === 'gmail' ? h('span', { class: 'chip' }, 'importée de Gmail') : null),
+        h('div', { class: 'row' }, kindChip(b.kind), b.cancelled ? h('span', { class: 'chip warn' }, 'Annulée') : null, b.private ? h('span', { class: 'chip' }, 'Privé') : null, b.source === 'gmail' ? h('span', { class: 'chip' }, 'importée de Gmail') : null),
         h('div', { class: 'mono' }, b.date ? fmtDay(b.date, { weekday: 'long', day: 'numeric', month: 'long' }) + (b.time ? ' · ' + b.time : '') : 'Date inconnue', b.endDate && b.endDate !== b.date ? ' → ' + fmtDay(b.endDate) + (b.endTime ? ' · ' + b.endTime : '') : ''),
         b.confirmation ? h('div', { class: 'row' }, h('span', { class: 'muted' }, 'N° de réservation'), h('span', { class: 'conf' }, b.confirmation),
           h('button', { class: 'btn ghost', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(b.confirmation); toast('Copié'); } catch { toast('Copie impossible : sélectionne le numéro.'); } } }, 'Copier')) : null,
@@ -2136,7 +2141,8 @@ function openBookingForm(b){
       e.preventDefault(); const fd = new FormData(f);
       const data = { title: String(fd.get('title')).trim(), kind: fd.get('kind'), date: fd.get('date') || null, time: fd.get('time') || null, endDate: fd.get('endDate') || null, endTime: fd.get('endTime') || null,
         confirmation: String(fd.get('confirmation') || '').trim() || null, address: String(fd.get('address') || '').trim() || null, details: String(fd.get('details') || '').trim() || null,
-        addressJa: String(fd.get('addressJa') || '').trim() || null, phone: String(fd.get('phone') || '').trim() || null, checkinUntil: fd.get('checkinUntil') || null };
+        addressJa: String(fd.get('addressJa') || '').trim() || null, phone: String(fd.get('phone') || '').trim() || null, checkinUntil: fd.get('checkinUntil') || null,
+        private: fd.get('private') === 'on' ? true : null };
       if (!data.title) return; document.activeElement && document.activeElement.blur();
       if (b.id) await save({ id: b.id, ...data }, 'Réservation enregistrée');
       else await save({ id: uid(), type: 'booking', ...data, source: 'manuel', createdBy: meName(), createdAt: new Date().toISOString() }, 'Réservation ajoutée');
@@ -2153,6 +2159,7 @@ function openBookingForm(b){
       h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Téléphone', h('input', { type: 'tel', name: 'phone', id: 'bf-phone', value: b.phone || '' })),
         h('label', { class: 'f' }, 'Arrivée au plus tard (hôtel)', h('input', { type: 'time', name: 'checkinUntil', id: 'bf-ciu', value: b.checkinUntil || '' }))),
       h('label', { class: 'f' }, 'Détails', h('textarea', { name: 'details', id: 'bf-details' }, b.details || '')),
+      h('label', { class: 'row' }, h('input', { type: 'checkbox', name: 'private', id: 'bf-private', checked: !!b.private }), 'Privé : jamais imprimé (frise)'),
       h('div', null, h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer')));
     return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, sheetHead(b.id ? 'Modifier la réservation' : 'Nouvelle réservation', close), f);
   });
@@ -2360,6 +2367,8 @@ const L = installLieux({ h, S, all, live, save, toast, uid, meName, num, dist, f
   kindIcon, kindKey, KINDS, KIND_ICONS, kindChip, openSheet, sheetHead, mediaOf, thumbs, mediaUrl, uploadButton, addMediaFile, readExif, schedule, renderAll,
   M, markerEl, mapPanel, mapTools, startPlacing, nextOrder, duringTrip, dayAnchors, placeUrl, openPlace, openPlaceForm, refreshDayLegs, LS, CONFIG,
   nearbyNames, viewIdeas, placesOf, addrButton, openPhoto, parseCoords });
+const FR = installFrise({ h, S, all, live, save, toast, fmtDay, todayIso, tripDays, trip, daySeq, bookings, bookingsOf, mediaOf, places, placesOf,
+  openPlace, openBooking, openSheet, sheetHead, kindIcon, kindKey, KINDS, LS, renderAll });
 
 /* ================= démarrage ================= */
 (async function boot(){

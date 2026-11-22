@@ -1,4 +1,4 @@
-<!-- tabi-readme v4 -->
+<!-- tabi-readme v5 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -23,8 +23,8 @@ Champs communs : `id` (chaîne unique **tous types confondus** : un lieu et sa r
 | type | champs |
 |---|---|
 | `trip` (id `trip`) | `name`, `start`, `end` (AAAA-MM-JJ), `walkMax` (minutes de marche maximales avant de proposer les transports, 20 par défaut) |
-| `place` | `name`, `nameJa`, `kind` (visite, temple, musee, expo, parc, vue, facade, ambiance, photo, magasin, resto, cafe, onsen, activite, hotel, transport, autre), `lieuId` (lieu de la bibliothèque, facultatif), `day` (AAAA-MM-JJ ou null = idée), `order`, `time` (HH:MM), `city`, `address`, `addressJa` (adresse en japonais, affichée en grand pour un chauffeur de taxi), `phone`, `lat`, `lng`, `coordSource` (lien, saisie, carte, osm, google, gps, estime), `mapsUrl`, `status` (planned, visited, skipped, suggested), `visitedAt`, `visitedBy`, `addedDuring`, `note`, `tabelogUrl`, `tabelogScore` |
-| `booking` | `title`, `nameJa`, `kind` (hotel, resto, activite, transport, bagages, autre), `date`, `time`, `endDate`, `endTime`, `checkinUntil` (hôtel : heure d'arrivée au plus tard), `confirmation`, `address`, `addressJa`, `phone`, `city`, `lat`, `lng`, `details`, `cancelled`, `placeId`, `gmailUrl`, `gmailThreadId`, `source` (gmail, manuel), `todos`, `deadlines`, `toPay` (voir ci-dessous) |
+| `place` | `name`, `nameJa`, `kind` (visite, temple, musee, expo, parc, vue, facade, ambiance, photo, magasin, resto, cafe, onsen, activite, hotel, transport, autre), `lieuId` (lieu de la bibliothèque, facultatif), `day` (AAAA-MM-JJ ou null = idée), `order`, `time` (HH:MM), `city`, `address`, `addressJa` (adresse en japonais, affichée en grand pour un chauffeur de taxi), `phone`, `lat`, `lng`, `coordSource` (lien, saisie, carte, osm, google, gps, estime), `mapsUrl`, `status` (planned, visited, skipped, suggested), `visitedAt`, `visitedBy`, `addedDuring`, `note`, `tabelogUrl`, `tabelogScore`, `booking`, `bookingUrl`, `bookingOpens`, `options`, `private` (voir « Réservations à faire ») |
+| `booking` | `title`, `nameJa`, `kind` (hotel, resto, activite, transport, bagages, autre), `date`, `time`, `endDate`, `endTime`, `checkinUntil` (hôtel : heure d'arrivée au plus tard), `confirmation`, `address`, `addressJa`, `phone`, `city`, `lat`, `lng`, `details`, `cancelled`, `placeId`, `gmailUrl`, `gmailThreadId`, `source` (gmail, manuel), `todos`, `deadlines`, `toPay` (voir ci-dessous), `private` (true = jamais imprimé) |
 | `note` | `text`, `placeId`, `bookingId`, `day`, `by`, `at` |
 | `media` | `role` (photo, billet, capture), `fileId` (fichier Drive), `placeId`, `bookingId`, `lieuId`, `visiteId`, `day`, `name`, `mime`, `thumb`, `caption`, `by`, `at`, `takenAt`, `takenLocal` (heure locale de prise de vue, EXIF), `gps` (`lat`, `lng` de la photo), `linkedBy` (gps, heure, main) |
 | `recap` | `section` (ouvert, decision, idee), `text`, `by`, `at`, `done` |
@@ -41,6 +41,20 @@ Suivi d'une réservation (tableaux, tous facultatifs) :
 L'hôtel d'une nuit est une `booking` de `kind: "hotel"` avec `date` (arrivée) et `endDate` (départ). Un envoi de bagages (takkyūbin) est une `booking` de `kind: "bagages"`, datée du jour du dépôt.
 
 Une photo se rattache à une étape par `placeId` (lieu) ou `bookingId` (rendez-vous ou hôtel sans lieu) ; sans les deux, elle reste au journal du jour (`day`).
+
+## Réservations à faire (étapes `place`, depuis v5)
+
+Champs facultatifs, lus par la vue « Frise » de l'onglet Itinéraire :
+
+- `booking` : `"none"` (rien à réserver), `"todo"` (à réserver, pastille rouge), `"option"` (option à décider, violet), `"done"` (réservé, vert). Absent : `done` si une `booking` non annulée est liée à l'étape (`placeId` de la réservation = `id` de l'étape), sinon `none`. Une réservation liée non annulée donne toujours `done`, quelle que soit la valeur du champ ; une réservation annulée (`cancelled: true`) ne compte jamais.
+- `bookingUrl` : lien du site de réservation (https://…).
+- `bookingOpens` : ouverture des ventes, ISO ; sans fuseau, lue en heure du Japon. Ex. `"2026-12-01T10:00+09:00"`. Affiché « ouvre le … » à côté d'une pastille rouge.
+- `options` : `id` d'une autre étape, alternative à celle-ci (ex. deux restaurants pour le même dîner). Le lien se lit dans les deux sens et peut former une chaîne (3 alternatives ou plus). Tant qu'aucune n'est réservée, elles sont affichées côte à côte en violet ; dès que l'une passe à `done`, les autres sont barrées.
+- `private` : `true` = l'étape (ou la `booking`) n'apparaît jamais dans le dossier imprimé. Un lieu de bibliothèque `private` rend privées les étapes qui le citent par `lieuId`.
+
+Une nuit sans hôtel (`booking` de `kind: "hotel"` qui la couvre) compte comme « à réserver », sauf si un transport couvre la nuit (`booking` de `kind: "transport"` dont `endDate` est postérieure à `date`, ex. vol de nuit).
+
+Claude écrit ces champs en déposant une nouvelle version complète de l'étape, de même `id` (règle 2). Les fichiers v4 sans ces champs restent lus sans changement.
 
 ## Règles pour Claude
 
