@@ -7,6 +7,7 @@ import { KIND_ICONS } from './icons.js';
 import { walkRoute, transitNear, poisAlong, shapeCoords, navitimeRoutes, translateNames, translateGate, googleAutocomplete, googlePlace, kindFromGoogle, googleNearby, osmNearby, kindFromOsmTags } from './routes.js';
 import { installLieux } from './lieux.js';
 import { installFrise } from './frise.js';
+import { installYamato } from './yamato.js';
 
 /* ================= utilitaires ================= */
 const $ = s => document.querySelector(s);
@@ -1717,6 +1718,7 @@ function openPlace(id){
           p.status !== 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => save({ id, status: p.status === 'skipped' ? 'planned' : 'skipped' }) }, p.status === 'skipped' ? 'Remettre au programme' : 'Pas fait') : null,
           h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, 'Google Maps'),
           addrButton(addrInfo(p, linked[0])),
+          p.status !== 'suggested' ? YM.button({ placeId: id }) : null,
           p.kind === 'resto' || p.kind === 'cafe' || p.tabelogUrl ? h('a', { class: 'btn', href: tabelogUrl(p), target: '_blank', rel: 'noopener' }, 'Tabelog' + (p.tabelogScore ? ' · ' + p.tabelogScore : '')) : null,
           num(p.lat) != null && M.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { close(); if (S.view !== 'jour'){ S.view = 'jour'; renderAll(); } M.eng && M.eng.fly(p, 16); M.el.scrollIntoView({ block: 'center' }); } }, 'Voir sur la carte') : null)),
       h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Photos'),
@@ -2097,6 +2099,7 @@ function openBooking(id){
         h('div', { class: 'row' },
           b.address || place ? h('a', { class: 'btn', href: place ? placeUrl(place) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.address), target: '_blank', rel: 'noopener' }, 'Google Maps') : null,
           addrButton(addrInfo(place, b)),
+          !b.cancelled && (b.kind !== 'transport' || b.yamato) ? YM.button({ bookingId: id }) : null,
           b.gmailUrl ? h('a', { class: 'btn', href: b.gmailUrl, target: '_blank', rel: 'noopener' }, 'Ouvrir le mail') : null,
           place ? h('button', { class: 'btn', type: 'button', onclick: () => openPlace(place.id) }, 'Voir le lieu') : null),
         b.gmailUrl ? h('div', { class: 'muted small' }, 'Le mail ne s’ouvre que dans la boîte Gmail qui l’a reçu. Pour que vous l’ayez tous les deux, joins le billet ci-dessous.') : null),
@@ -2320,6 +2323,7 @@ function openTripSheet(){
           if (S.pendingCount && !confirmTwice()) return;
           clearToken(); S.account = null; await idb.del('meta', 'account'); for (const s of ['items', 'outbox', 'blobs']) await idb.clear(s); S.items.clear(); S.folders = null; await idb.del('meta', 'folders'); close(); renderAll(); } }, 'Se déconnecter') : null)),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Installer sur le téléphone'), installHelp()),
+    h('div', { class: 'sec' }, h('div', { class: 'muted small mono', id: 'app-version' }, 'Tabi v' + CONFIG.version + ' · contrat de données v' + CONFIG.readmeVersion)),
     h('div', { style: 'height:8px' })));
 }
 let confirmArmed = 0;
@@ -2369,6 +2373,7 @@ const L = installLieux({ h, S, all, live, save, toast, uid, meName, num, dist, f
   nearbyNames, viewIdeas, placesOf, addrButton, openPhoto, parseCoords });
 const FR = installFrise({ h, S, all, live, save, toast, fmtDay, todayIso, tripDays, trip, daySeq, bookings, bookingsOf, mediaOf, places, placesOf,
   openPlace, openBooking, openSheet, sheetHead, kindIcon, kindKey, KINDS, LS, renderAll });
+const YM = installYamato({ h, S, all, live, save, toast, uid, meName, fmtDay, todayIso, bookings, places, openSheet, sheetHead, LS, schedule });
 
 /* ================= démarrage ================= */
 (async function boot(){

@@ -572,3 +572,35 @@ span.lthumb .ki{width:22px;height:22px}
 #printRoot .drop,#printRoot .skip{text-decoration:line-through;color:#777}
 .fr-track[data-dir="h"] .fr-seg-h{position:sticky;left:0;width:max-content;max-width:100%;padding-right:8px;background:var(--paper)}
 .pr-leg .pr-s{margin:0 .6mm 0 2.5mm}
+
+/* ---- Bordereau Yamato (v27, yamato.js) ---- */
+.ym .ym-map{position:relative;width:100%;aspect-ratio:1000/485;background:#FBE9F1;border:2px solid #D9468A;border-radius:8px;overflow:hidden;color:#8A1F52}
+.ym-map-side{position:absolute;left:0;top:0;bottom:0;width:4%;background:#D9468A;color:#fff;writing-mode:vertical-rl;font-family:var(--f-display);font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;letter-spacing:.2em}
+.ym-z{position:absolute;border:1.5px solid #D9468A;border-radius:3px;background:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--f-mono);font-weight:700;font-size:12px}
+.ym-z.ym-none,.ym-z.ym-printed{background:repeating-linear-gradient(45deg,#fff 0 4px,#F6D4E4 4px 6px);color:#B8789A;border-style:dashed}
+.ym-z.ym-check{background:#FFF3C4}
+.ym-z.ym-miss{background:#FFE1D6;border-color:var(--danger);color:var(--danger)}
+.ym-cases{gap:10px}
+.ym-case{border:1px solid var(--line);border-left:4px solid #D9468A;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.ym-case.ym-none,.ym-case.ym-printed{border-left-color:var(--line);opacity:.8}
+.ym-case.ym-check{border-left-color:#C99A12}
+.ym-case.ym-miss{border-left-color:var(--danger)}
+.ym-case-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ym-num{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:50%;background:#D9468A;color:#fff;font-size:12px}
+.ym-none .ym-num,.ym-printed .ym-num{background:var(--muted)}
+.ym-ja{font-family:var(--f-display);font-weight:700}
+.ym-val{font-family:var(--f-display);font-weight:700;font-size:20px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-line}
+.ym-line{border-top:1px dashed var(--line);padding-top:4px}
+.warn-t{color:var(--warn)}
+.banner.ym-stop{border-color:var(--danger);color:var(--danger);font-weight:600}
+.ym-present{align-items:stretch;gap:14px}
+.ym-present .present-top,.ym-present .ymp-block,.ym-present .ymp-phrase{width:100%;max-width:720px;margin-inline:auto}
+.ymp-phrase{font-family:var(--f-display);font-weight:700;font-size:22px;line-height:1.4;border:2px solid #111;border-radius:10px;padding:10px 12px}
+.ymp-block{border-top:3px solid #111;padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.ymp-h{font-family:var(--f-display);font-weight:700;font-size:18px;background:#111;color:#fff;align-self:flex-start;padding:2px 10px;border-radius:4px}
+.ymp-row{display:grid;grid-template-columns:7.5em 1fr;gap:10px;align-items:baseline}
+.ymp-k{font-family:var(--f-display);font-size:16px;color:#444}
+.ymp-v{font-family:var(--f-display);font-weight:700;font-size:22px;line-height:1.35;overflow-wrap:anywhere}
+.ymp-v.big{font-size:30px}
+.ymp-center{font-family:var(--f-display);font-weight:700;font-size:24px}
+@media (max-width:420px){.ymp-row{grid-template-columns:1fr;gap:0}.ymp-v.big{font-size:26px}}

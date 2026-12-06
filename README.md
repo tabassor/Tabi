@@ -72,6 +72,20 @@ Code : `frise.js`. Onglet Itinéraire, sélecteur « Liste | Frise ».
 - **Téléphone** : verticale par défaut, horizontale avec le bouton ⇆ ou en tournant le téléphone ; horizontale par défaut sur grand écran. Le jour courant est centré à l'ouverture pendant le voyage.
 - **Imprimer** : A4 ou A3 paysage, B4 paysage (format japonais 257 × 364 mm) ; une page de vue d'ensemble puis une page de détail par tronçon. Jamais imprimés : adresses, numéros de réservation, téléphones, liens, étapes et réservations privées, lieux privés. Fenêtre d'impression du navigateur, sans dépendance ; Safari sur iPhone ne respecte pas toujours le format du papier.
 
+## Bordereau Yamato (v27)
+
+Code : `yamato.js`. Bouton « Envoyer des bagages (Yamato) » dans la fiche d'une étape ou d'une réservation, pour remplir soi-même un bordereau 宅急便（発払い）en agence Yamato ou en konbini, quand le logement n'a pas de réception.
+
+- **Fiche « bordereau »** : plan du bordereau, puis une carte par case dans l'ordre du formulaire imprimé (16 zones), chacune avec le libellé japonais imprimé, sa traduction et la valeur à écrire, ou « ne rien écrire », « à cocher », « déjà imprimé ». Adresses reprises des réservations et étapes (`addressJa`, sinon `address`), code postal extrait s'il y figure ; les cases vides sont signalées.
+- **Montrer au guichet** : plein écran, japonais seulement, gros caractères, écran maintenu allumé.
+- **Retrait en agence** (センター受取) : code d'agence à 6 chiffres, nom et adresse de l'agence ; la case 「宅急便センター受け取りサービス」 est cochée ; rappel du dernier jour de garde (7 jours) et des pièces à présenter.
+- **Contrôles** : date souhaitée entre le lendemain du dépôt et 7 jours après ; pas de retrait en agence pour un dépôt en konbini.
+- **Enregistrement** : réservation `kind: "bagages"` avec un objet `yamato` (contrat v6). Fonctionne hors ligne.
+
+Sources (vérifiées le 06/12/2026) : FAQ Yamato [4072](https://faq.kuronekoyamato.co.jp/app/answers/detail/a_id/4072/) (bordereau à la main et image du formulaire, 品番901), [1700](https://faq.kuronekoyamato.co.jp/app/answers/detail/a_id/1700/) (retrait en agence), [1420](https://faq.kuronekoyamato.co.jp/app/answers/detail/a_id/1420/) (konbini), [1631](https://faq.kuronekoyamato.co.jp/app/answers/detail/a_id/1631/) (date souhaitée) et la page [営業所受け取りサービス](https://www.kuronekoyamato.co.jp/ytc/customer/send/services/tc-receive/).
+
+La version de l'appli et du contrat de données est affichée en bas de « Voyage et réglages ».
+
 ## Identité graphique (v21)
 
 Base « ligne de train » (signalétique ferroviaire japonaise) et touche « washi et hanko » :

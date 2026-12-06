@@ -1,4 +1,4 @@
-<!-- tabi-readme v5 -->
+<!-- tabi-readme v6 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -24,7 +24,7 @@ Champs communs : `id` (chaîne unique **tous types confondus** : un lieu et sa r
 |---|---|
 | `trip` (id `trip`) | `name`, `start`, `end` (AAAA-MM-JJ), `walkMax` (minutes de marche maximales avant de proposer les transports, 20 par défaut) |
 | `place` | `name`, `nameJa`, `kind` (visite, temple, musee, expo, parc, vue, facade, ambiance, photo, magasin, resto, cafe, onsen, activite, hotel, transport, autre), `lieuId` (lieu de la bibliothèque, facultatif), `day` (AAAA-MM-JJ ou null = idée), `order`, `time` (HH:MM), `city`, `address`, `addressJa` (adresse en japonais, affichée en grand pour un chauffeur de taxi), `phone`, `lat`, `lng`, `coordSource` (lien, saisie, carte, osm, google, gps, estime), `mapsUrl`, `status` (planned, visited, skipped, suggested), `visitedAt`, `visitedBy`, `addedDuring`, `note`, `tabelogUrl`, `tabelogScore`, `booking`, `bookingUrl`, `bookingOpens`, `options`, `private` (voir « Réservations à faire ») |
-| `booking` | `title`, `nameJa`, `kind` (hotel, resto, activite, transport, bagages, autre), `date`, `time`, `endDate`, `endTime`, `checkinUntil` (hôtel : heure d'arrivée au plus tard), `confirmation`, `address`, `addressJa`, `phone`, `city`, `lat`, `lng`, `details`, `cancelled`, `placeId`, `gmailUrl`, `gmailThreadId`, `source` (gmail, manuel), `todos`, `deadlines`, `toPay` (voir ci-dessous), `private` (true = jamais imprimé) |
+| `booking` | `title`, `nameJa`, `kind` (hotel, resto, activite, transport, bagages, autre), `date`, `time`, `endDate`, `endTime`, `checkinUntil` (hôtel : heure d'arrivée au plus tard), `confirmation`, `address`, `addressJa`, `phone`, `city`, `lat`, `lng`, `details`, `cancelled`, `placeId`, `gmailUrl`, `gmailThreadId`, `source` (gmail, manuel), `todos`, `deadlines`, `toPay` (voir ci-dessous), `private` (true = jamais imprimé), `yamato` (bordereau de bagages, voir « Bordereau Yamato ») |
 | `note` | `text`, `placeId`, `bookingId`, `day`, `by`, `at` |
 | `media` | `role` (photo, billet, capture), `fileId` (fichier Drive), `placeId`, `bookingId`, `lieuId`, `visiteId`, `day`, `name`, `mime`, `thumb`, `caption`, `by`, `at`, `takenAt`, `takenLocal` (heure locale de prise de vue, EXIF), `gps` (`lat`, `lng` de la photo), `linkedBy` (gps, heure, main) |
 | `recap` | `section` (ouvert, decision, idee), `text`, `by`, `at`, `done` |
@@ -39,6 +39,25 @@ Suivi d'une réservation (tableaux, tous facultatifs) :
 - `toPay` : `[{ "amount": 13200, "currency": "JPY", "label": "Atelier poterie", "date": "2026-12-29", "paid": false }]` — sommes à régler sur place ; `date` par défaut = date de la réservation. Montant inconnu : ne pas créer de ligne, l'écrire dans `todos`.
 
 L'hôtel d'une nuit est une `booking` de `kind: "hotel"` avec `date` (arrivée) et `endDate` (départ). Un envoi de bagages (takkyūbin) est une `booking` de `kind: "bagages"`, datée du jour du dépôt.
+
+## Bordereau Yamato (depuis v6)
+
+Une `booking` de `kind: "bagages"` peut porter un objet facultatif `yamato`, écrit par l'appli (bouton « Envoyer des bagages (Yamato) » d'une étape ou d'une réservation) :
+
+```json
+"yamato": {
+  "deposit": "2026-12-25",            // jour du dépôt (= date de la booking)
+  "date": "2026-12-30",               // お届け（お受け取り）希望日, vide = pas de date
+  "slot": "none",                     // none (指定無し), am (午前中), 14-16, 16-18, 18-20, 19-21
+  "item": "衣類（スーツケース）",       // 品名, précis
+  "pieces": 2,                        // nombre de bagages (un bordereau par bagage)
+  "from": { "srcId": "…", "name": "…", "phone": "…", "postcode": "162-0801", "address": "…" },
+  "to":   { "mode": "adresse" | "centre", "srcId": "…", "name": "…", "phone": "…", "postcode": "…", "address": "…",
+            "centerCode": "123456", "centerName": "…センター" }
+}
+```
+
+`srcId` = `id` de la réservation ou de l'étape d'où l'adresse a été reprise (`addressJa`, sinon `address`). `mode: "centre"` = retrait en agence Yamato (宅急便センター受け取りサービス). Le numéro de suivi va dans `confirmation`. Les lignes de `deadlines` et `todos` créées par la fiche portent `"src": "yamato"` (l'appli les remplace quand on modifie la fiche). Claude ne crée pas d'objet `yamato` : il laisse la famille remplir la fiche. Les fichiers v5 restent lus sans changement.
 
 Une photo se rattache à une étape par `placeId` (lieu) ou `bookingId` (rendez-vous ou hôtel sans lieu) ; sans les deux, elle reste au journal du jour (`day`).
 
