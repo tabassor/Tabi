@@ -1,0 +1,30 @@
+# Historique de Tabi 旅
+
+Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
+
+## v27 · contrat v6 — 06/12/2026
+- Bordereau Yamato 宅急便（発払い）: bouton « Envoyer des bagages (Yamato) » depuis une étape ou une réservation, fiche case par case (libellé japonais imprimé, traduction, valeur à écrire), mode « montrer au guichet », retrait en agence (センター受取), contrôles de date et konbini (`yamato.js`).
+- Contrat v6 : champ facultatif `yamato` des réservations `kind: "bagages"`.
+- Version de l'appli et du contrat affichée dans « Voyage et réglages ».
+
+## v26 · contrat v5 — 22/11/2026
+- Vue « Frise » de l'itinéraire : pastilles de réservation, compteur des réservations à faire, dossier à imprimer (`frise.js`).
+- Contrat v5 : `booking`, `bookingUrl`, `bookingOpens`, `options`, `private`.
+
+## v25 — 20/11/2026
+- Une étape ajoutée se range à son heure dans la journée.
+
+## v24 — 12/11/2026
+- Carte postale : choix du format de tirage (L, 2L, 10 × 15, 13 × 18).
+
+## v23 — 12/11/2026
+- Lot 1 : bibliothèque de lieux, visites, cartes postales et QR codes (`lieux.js`).
+
+## v21 — 31/10/2026
+- Identité graphique « ligne de train » et « washi et hanko », icônes de catégorie.
+
+## v20 — 31/10/2026
+- « À suivre », carte adresse, billets en plein écran, photos par étape, récap, « Je suis ici », suivi de la consommation Google et NAVITIME.
+
+## Première version — 30/10/2026
+- Carte MapLibre, données dans le Drive, hors ligne ; trajets entre étapes (NAVITIME, marche), recherche de lieux Google Places et Tabelog, installation sur téléphone.
