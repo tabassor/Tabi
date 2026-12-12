@@ -5,8 +5,8 @@
 
 const PAL = ['#0B7A75', '#B4532A', '#2F6DB5', '#7A6A12', '#A8326E', '#4B5BA8', '#2B7A57', '#C0392B'];
 const STATES = ['none', 'todo', 'done', 'option'];
-const STATE_L = { done: 'Réservé', todo: 'À réserver', option: 'Option à décider' };
-const STATE_S = { done: '✓', todo: '!', option: '?' };
+const STATE_L = { done: 'Réservé', todo: 'À réserver', option: 'Option à décider', free: 'Sans réservation' };
+const STATE_S = { done: '✓', todo: '!', option: '?', free: '–' };
 const MAIN = new Set(['visite', 'temple', 'musee', 'expo', 'parc', 'vue', 'activite', 'onsen', 'facade', 'ambiance', 'photo']);
 const SECOND = new Set(['resto', 'cafe']);
 const MINOR = new Set(['transport', 'hotel']);
@@ -159,12 +159,13 @@ export function installFrise(X){
     const p = it.p; const lb = p.ev ? live(p.bookingId) : linkedActive(p)[0] || null;
     const tickets = lb ? mediaOf('bookingId', lb.id, 'billet').length : 0;
     const op = it.state === 'todo' && p.bookingOpens ? opensText(p.bookingOpens) : null;
-    return h('li', { class: 'fr-st' + (it.skipped ? ' skip' : '') + (it.dropped ? ' drop' : '') + (p.status === 'visited' ? ' done' : '') },
-      h('button', { class: 'fr-sb', type: 'button', onclick: () => openItem(it), 'aria-label': (p.time ? p.time + ' ' : '') + p.name + (STATE_L[it.state] ? ' · ' + STATE_L[it.state] : '') },
+    const trajet = p.kind === 'transport'; const ps = trajet && it.state === 'none' ? 'free' : it.state;
+    return h('li', { class: 'fr-st' + (trajet ? ' trajet' : '') + (it.skipped ? ' skip' : '') + (it.dropped ? ' drop' : '') + (p.status === 'visited' ? ' done' : '') },
+      h('button', { class: 'fr-sb', type: 'button', onclick: () => openItem(it), 'aria-label': (p.time ? p.time + ' ' : '') + p.name + (STATE_L[ps] ? ' · ' + STATE_L[ps] : '') },
         detail || p.time ? h('span', { class: 'fr-t mono' }, p.time || '') : null,
         detail ? h('span', { class: 'fr-k k-' + kindKey(p.kind) }, kindIcon(kindKey(p.kind))) : null,
         h('span', { class: 'fr-n' }, p.name),
-        pastille(it.state)),
+        pastille(ps)),
       op ? h('div', { class: 'fr-op' + (op.soon ? ' soon' : '') }, op.t) : null,
       detail && (p.bookingUrl || tickets) ? h('div', { class: 'fr-links' },
         p.bookingUrl ? h('a', { class: 'btn ghost', href: p.bookingUrl, target: '_blank', rel: 'noopener' }, 'Réserver ↗') : null,
@@ -233,7 +234,7 @@ export function installFrise(X){
       h('div', { class: 'frise' + (H ? ' h' : ' v') },
         h('div', null, h('div', { class: 'eyebrow' }, tripDays().length + ' jours · ' + fmtDay(t.start, { day: 'numeric', month: 'short' }) + ' → ' + fmtDay(t.end, { day: 'numeric', month: 'short', year: 'numeric' })), h('h2', null, t.name)),
         bar,
-        h('div', { class: 'fr-legend small muted' }, pastille('done'), 'réservé', pastille('todo'), 'à réserver', pastille('option'), 'option à décider'),
+        h('div', { class: 'fr-legend small muted' }, pastille('done'), 'réservé', pastille('todo'), 'à réserver', pastille('option'), 'option à décider', pastille('free'), 'trajet sans réservation'),
         track)];
   }
   function switcher(){

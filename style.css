@@ -604,3 +604,10 @@ span.lthumb .ki{width:22px;height:22px}
 .ymp-v.big{font-size:30px}
 .ymp-center{font-family:var(--f-display);font-weight:700;font-size:24px}
 @media (max-width:420px){.ymp-row{grid-template-columns:1fr;gap:0}.ymp-v.big{font-size:26px}}
+
+/* v28 : un trajet (étape de type transport) a sa propre forme : billet aux coins coupés, perforé, au lieu du rond */
+.stops[data-day] .stamp.trajet:not(.done),.stamp.trajet:not(.done){border-radius:7px;width:44px;height:30px;border-style:dashed;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}
+.stop:has(.stamp.trajet) .name{font-style:italic}
+.pst-free{background:var(--muted)}
+.fr-st.trajet .fr-n{font-style:italic}
+.fr-st.trajet .fr-n::before{content:"⇢ ";font-style:normal;color:var(--muted)}

@@ -341,7 +341,13 @@ function renderAll(){
 const tripDays = () => { const t = trip(); return t ? daysBetween(t.start, t.end) : []; };
 function currentDay(){ const ds = tripDays(); if (!ds.length) return null; if (S.day && ds.includes(S.day)) return S.day; const t = todayIso(); return ds.includes(t) ? t : ds[0]; }
 const places = () => all('place').filter(p => p.status !== 'suggested');
-const placesOf = day => places().filter(p => (p.day || null) === day).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.time || '').localeCompare(b.time || ''));
+// v28 : une étape avec une heure est toujours rangée à son heure. Les étapes sans heure gardent leur place (ordre manuel) ;
+// les étapes avec une heure occupent les places restantes, dans l'ordre chronologique (même heure : ordre manuel).
+const placesOf = day => {
+  const l = places().filter(p => (p.day || null) === day).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.time || '').localeCompare(b.time || ''));
+  const timed = l.filter(p => p.time).sort((a, b) => a.time.localeCompare(b.time) || (a.order ?? 0) - (b.order ?? 0));
+  let k = 0; return l.map(p => p.time ? timed[k++] : p);
+};
 const bookings = () => all('booking');
 const bookingsOf = day => bookings().filter(b => b.date === day).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 const notesOf = (f, id) => all('note').filter(n => n[f] === id).sort((a, b) => (a.at || '').localeCompare(b.at || ''));
@@ -1002,12 +1008,14 @@ function stopRow(p, i, from){
   const linked = bookings().filter(b => b.placeId === p.id);
   return h('div', { class: 'stop' + (st === 'skipped' ? ' skipped' : ''), 'data-id': p.id },
     h('span', { class: 'grip', title: 'Glisser pour réordonner', 'aria-label': 'Déplacer ' + p.name, role: 'button', tabindex: '0', onpointerdown: e => startDrag(e, p.id), onkeydown: e => keyMove(e, p) }, '⋮⋮'),
-    h('button', { class: 'stamp' + (st === 'visited' ? ' done' : '') + (st === 'skipped' ? ' skip' : '') + (justStamped === p.id ? ' press' : ''), type: 'button', 'aria-label': st === 'visited' ? 'Retirer le tampon' : 'Tamponner : visité', onclick: () => toggleVisit(p) },
+    h('button', { class: 'stamp' + (p.kind === 'transport' ? ' trajet' : '') + (st === 'visited' ? ' done' : '') + (st === 'skipped' ? ' skip' : '') + (justStamped === p.id ? ' press' : ''), type: 'button', 'aria-label': st === 'visited' ? 'Retirer le tampon' : 'Tamponner : visité', onclick: () => toggleVisit(p) },
       st === 'visited' ? [h('b', { class: 'hk' }, '済'), p.visitedAt ? h('span', { class: 'hk-t' }, fmtTime(p.visitedAt)) : null] : String(i + 1).padStart(2, '0')),
     h('div', { class: 'body', onclick: () => openPlace(p.id), role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter') openPlace(p.id); } },
       h('div', { class: 'name' }, p.time ? h('span', { class: 'mono muted', style: 'font-weight:600;margin-right:6px' }, p.time) : null, p.name),
       h('div', { class: 'meta' }, kindChip(p.kind),
-        linked.length ? h('span', { class: 'chip solid' }, 'Réservé') : null,
+        linked.length || p.booking === 'done' ? h('span', { class: 'chip solid' }, 'Réservé')
+          : p.booking === 'todo' ? h('span', { class: 'chip warn' }, 'À réserver')
+          : p.kind === 'transport' ? h('span', { class: 'chip' }, 'Sans réservation') : null,
         isNewYear(p.day) && NY_KINDS.has(p.kind) && !linked.length ? h('span', { class: 'chip warn', title: 'Fermetures fréquentes du 29/12 au 3/01 : vérifie les horaires' }, 'Nouvel An') : null,
         p.addedDuring ? h('span', { class: 'chip warn' }, 'Ajouté en route') : null,
         p.toIdentify ? h('span', { class: 'chip warn' }, 'À identifier') : null,

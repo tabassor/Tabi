@@ -2,6 +2,11 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v28 · contrat v6 — 12/12/2026
+- Trajets : une étape de type transport s'affiche comme un billet (coins coupés, pointillés) au lieu du rond, nom en italique, avec son statut : « Réservé », « À réserver » ou « Sans réservation » (liste du jour et frise ; nouvelle pastille grise « trajet sans réservation » dans la légende de la frise). Décision du 07/12.
+- Icône d'écran d'accueil : sceau 旅 vermillon (icônes 180, 192, 512, maskable, SVG). Pour la voir sur un téléphone, réinstaller l'appli sur l'écran d'accueil.
+- Les étapes avec une heure sont toujours rangées dans l'ordre chronologique de la journée, quel que soit leur numéro d'ordre (corrige par ex. l'arrivée à l'Ocha House à 16 h affichée avant le bus de 11 h 35 le 30/12). Les étapes sans heure gardent leur place ; le glisser-déposer ne déplace plus une étape avec une heure : changer son heure.
+
 ## v27 · contrat v6 — 06/12/2026
 - Bordereau Yamato 宅急便（発払い）: bouton « Envoyer des bagages (Yamato) » depuis une étape ou une réservation, fiche case par case (libellé japonais imprimé, traduction, valeur à écrire), mode « montrer au guichet », retrait en agence (センター受取), contrôles de date et konbini (`yamato.js`).
 - Contrat v6 : champ facultatif `yamato` des réservations `kind: "bagages"`.
