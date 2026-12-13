@@ -90,6 +90,10 @@ La version de l'appli et du contrat de données est affichée en bas de « Voyag
 
 Code : `guide.js`. Guide en neuf fiches, une à la fois (Précédent, Suivant, points pour sauter), pour Lucie et les filles. « Me montrer » ferme le guide, ouvre l'onglet et fait clignoter le bouton visé (repéré par son texte ; mettre à jour `STEPS` si un libellé change). Ouverture automatique une seule fois par appareil (`localStorage` `tabi.guide.v1`), puis depuis « Voyage et réglages ».
 
+## Suggestions entre nous (v29)
+
+Une suggestion est un `place` en `status: "suggested"`. Claude en dépose (sans `suggestedBy`) ; chacun peut en faire depuis « Ajouter un lieu » › « Le suggérer aux autres » (`suggestedBy` = prénom du compte Google). Elles sont listées dans l'onglet Claude ; la pastille ne compte que celles des autres. Décider note `decidedBy` ; Ignorer et Retirer posent une pierre tombale plutôt que de supprimer le fichier, que seul son propriétaire Drive pourrait mettre à la corbeille.
+
 ## Identité graphique (v21)
 
 Base « ligne de train » (signalétique ferroviaire japonaise) et touche « washi et hanko » :

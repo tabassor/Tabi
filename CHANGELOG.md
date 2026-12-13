@@ -2,8 +2,10 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
-## v29 · contrat v6 — 13/12/2026
+## v29 · contrat v7 — 13/12/2026
 - « Premiers pas » (`guide.js`) : neuf fiches sur l'essentiel (onglets, ajouter un lieu, tamponner, photos, Je suis ici et Capturer, billets, carte adresse, Claude, hors ligne), avec un bouton « Me montrer » qui ouvre le bon onglet et fait clignoter le bouton concerné. S'ouvre une fois par appareil après la connexion, puis depuis « Voyage et réglages » › Prise en main.
+- Suggestions entre nous : dans « Ajouter un lieu », la case « Le suggérer aux autres » crée une suggestion au lieu d'une étape. Elle apparaît dans l'onglet Claude avec son auteur (« De Lucie », « De Claude »), à côté de celles de Claude : « Ajouter au … », « Garder en idée » ou « Ignorer ». La pastille de l'onglet ne compte que les suggestions des autres ; l'auteur voit la sienne « en attente » et peut la retirer. Ignorer ou retirer pose une pierre tombale (`deleted: true`), ce qui marche même pour un fichier Drive créé par quelqu'un d'autre.
+- Contrat v7 : `suggestedBy`, `suggestedAt`, `decidedBy` sur les `place`. Absent = suggestion de Claude.
 - `config.js` : version remise en phase avec le service worker (elle était restée à 27 en v28).
 
 ## v28 · contrat v6 — 12/12/2026

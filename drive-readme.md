@@ -1,4 +1,4 @@
-<!-- tabi-readme v6 -->
+<!-- tabi-readme v7 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -23,7 +23,7 @@ Champs communs : `id` (chaîne unique **tous types confondus** : un lieu et sa r
 | type | champs |
 |---|---|
 | `trip` (id `trip`) | `name`, `start`, `end` (AAAA-MM-JJ), `walkMax` (minutes de marche maximales avant de proposer les transports, 20 par défaut) |
-| `place` | `name`, `nameJa`, `kind` (visite, temple, musee, expo, parc, vue, facade, ambiance, photo, magasin, resto, cafe, onsen, activite, hotel, transport, autre), `lieuId` (lieu de la bibliothèque, facultatif), `day` (AAAA-MM-JJ ou null = idée), `order`, `time` (HH:MM), `city`, `address`, `addressJa` (adresse en japonais, affichée en grand pour un chauffeur de taxi), `phone`, `lat`, `lng`, `coordSource` (lien, saisie, carte, osm, google, gps, estime), `mapsUrl`, `status` (planned, visited, skipped, suggested), `visitedAt`, `visitedBy`, `addedDuring`, `note`, `tabelogUrl`, `tabelogScore`, `booking`, `bookingUrl`, `bookingOpens`, `options`, `private` (voir « Réservations à faire ») |
+| `place` | `name`, `nameJa`, `kind` (visite, temple, musee, expo, parc, vue, facade, ambiance, photo, magasin, resto, cafe, onsen, activite, hotel, transport, autre), `lieuId` (lieu de la bibliothèque, facultatif), `day` (AAAA-MM-JJ ou null = idée), `order`, `time` (HH:MM), `city`, `address`, `addressJa` (adresse en japonais, affichée en grand pour un chauffeur de taxi), `phone`, `lat`, `lng`, `coordSource` (lien, saisie, carte, osm, google, gps, estime), `mapsUrl`, `status` (planned, visited, skipped, suggested), `suggestedBy`, `suggestedAt`, `decidedBy`, `visitedAt`, `visitedBy`, `addedDuring`, `note`, `tabelogUrl`, `tabelogScore`, `booking`, `bookingUrl`, `bookingOpens`, `options`, `private` (voir « Réservations à faire ») |
 | `booking` | `title`, `nameJa`, `kind` (hotel, resto, activite, transport, bagages, autre), `date`, `time`, `endDate`, `endTime`, `checkinUntil` (hôtel : heure d'arrivée au plus tard), `confirmation`, `address`, `addressJa`, `phone`, `city`, `lat`, `lng`, `details`, `cancelled`, `placeId`, `gmailUrl`, `gmailThreadId`, `source` (gmail, manuel), `todos`, `deadlines`, `toPay` (voir ci-dessous), `private` (true = jamais imprimé), `yamato` (bordereau de bagages, voir « Bordereau Yamato ») |
 | `note` | `text`, `placeId`, `bookingId`, `day`, `by`, `at` |
 | `media` | `role` (photo, billet, capture), `fileId` (fichier Drive), `placeId`, `bookingId`, `lieuId`, `visiteId`, `day`, `name`, `mime`, `thumb`, `caption`, `by`, `at`, `takenAt`, `takenLocal` (heure locale de prise de vue, EXIF), `gps` (`lat`, `lng` de la photo), `linkedBy` (gps, heure, main) |
@@ -79,7 +79,7 @@ Claude écrit ces champs en déposant une nouvelle version complète de l'étape
 
 1. **Créer, ne pas réécrire.** Claude crée de nouveaux fichiers dans `data/`. Il ne modifie pas les lieux, notes, photos ou trajets existants sans demande explicite.
 2. **Corriger ou retirer un élément.** Le connecteur Drive ne permet ni de modifier ni de supprimer un fichier. Pour corriger un élément, Claude dépose un **nouveau fichier avec le même `id` et le même `type`**, contenu complet et `updatedAt` plus récent : l'appli garde le plus récent et ignore l'autre. Pour le retirer, même principe avec `"deleted": true` en plus. Nommer le fichier `<type>_<id>.json` comme l'original (Drive accepte deux fichiers de même nom).
-3. **Suggestions** : un `place` avec `status: "suggested"` (et `day` proposé ou null). Elles apparaissent dans l'onglet Claude, avec Ajouter / Garder en idée / Ignorer.
+3. **Suggestions** : un `place` avec `status: "suggested"` (et `day` proposé ou null). Elles apparaissent dans l'onglet Claude, avec Ajouter / Garder en idée / Ignorer. Depuis le contrat v7, Felipe, Lucie ou leurs filles peuvent aussi en faire : leur prénom est dans `suggestedBy` (avec `suggestedAt`). Claude ne remplit pas `suggestedBy` (absent = suggestion de Claude). Quand quelqu'un tranche, l'appli note son prénom dans `decidedBy` ; une suggestion ignorée ou retirée devient une pierre tombale (`deleted: true`).
 4. **Import Gmail** :
    - une `booking` par réservation (`source: "gmail"`, `gmailThreadId`) ; vérifier les `gmailThreadId` déjà présents pour éviter les doublons ;
    - pour un hôtel, un restaurant ou une activité datés, créer aussi le `place` du jour et le lier par `placeId` ; coordonnées estimées → `coordSource: "estime"` ;

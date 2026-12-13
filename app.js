@@ -27,6 +27,10 @@ function h(tag, attrs, ...kids){
   return el;
 }
 const LS = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} } };
+// Suggestions : proposées par Claude (sans suggestedBy) ou par l'un de nous (suggestedBy = prénom).
+const suggBy = p => p.suggestedBy || 'Claude';
+const mySugg = p => !!p.suggestedBy && p.suggestedBy === meName();
+const pendingSugg = () => all('place').filter(p => p.status === 'suggested' && !mySugg(p)).length;
 let GD = null; // guide « Premiers pas » (guide.js), installé plus bas
 function toast(msg){ const r = $('#toastRoot'); r.replaceChildren(h('div', { class: 'toast', role: 'status' }, msg)); clearTimeout(toast.t); toast.t = setTimeout(() => r.replaceChildren(), 3400); }
 const pad2 = n => String(n).padStart(2, '0');
@@ -639,7 +643,7 @@ function updateMap(){
   // idées (et suggestions de Claude pour ce jour) : repère à l'icône de leur catégorie
   for (const p of ideas) E.marker(markerEl('i k-' + kindKey(p.kind), kindIcon(kindKey(p.kind)), () => openPlace(p.id), 'Idée · ' + (KINDS[p.kind] || 'Autre') + ' : ' + p.name), p);
   if (M.showIdeas) for (const p of all('place').filter(x => x.status === 'suggested' && x.day === day && hasPos(x)))
-    E.marker(markerEl('i sg k-' + kindKey(p.kind), kindIcon(kindKey(p.kind)), () => { S.view = 'claude'; LS.set('tabi.view', 'claude'); renderAll(); }, 'Suggestion de Claude · ' + p.name), p);
+    E.marker(markerEl('i sg k-' + kindKey(p.kind), kindIcon(kindKey(p.kind)), () => { S.view = 'claude'; LS.set('tabi.view', 'claude'); renderAll(); }, 'Suggestion de ' + suggBy(p) + ' · ' + p.name), p);
   // lieux repérés de la bibliothèque, proches des étapes du jour
   if (M.showIdeas) L.dayMarkers(E, day);
   pts.forEach(p => {
@@ -792,7 +796,7 @@ function renderTabs(){
       return h('button', { type: 'button', 'data-k': k, onclick: () => switchView(k) }, h('span', { class: 'tab-ic' }, svg, h('b', { class: 'badge', hidden: true })), h('span', { class: 'tab-l' }, l));
     }));
   }
-  const counts = { resa: S.account && trip() ? attentionCount() : 0, claude: all('place').filter(p => p.status === 'suggested').length };
+  const counts = { resa: S.account && trip() ? attentionCount() : 0, claude: pendingSugg() };
   const idx = Math.max(0, TABS.findIndex(([k]) => k === S.view));
   nav.style.setProperty('--i', idx);
   nav.querySelectorAll('button').forEach(btn => {
@@ -1514,7 +1518,7 @@ function openPlaceForm(init){
   const asLieu = !!init.asLieu;
   const st = { results: null, searching: false, picked: null, dups: null, dupOk: false,
     v: { name: init.name || '', kind: init.kind || (asLieu ? 'vue' : 'visite'), day: init.day || '', time: '', city: '', address: '', link: '', note: '',
-      source: init.source || '', by: init.by || meName(), lived: init.lived || '', livedDate: init.livedDate || todayIso() },
+      source: init.source || '', by: init.by || meName(), lived: init.lived || '', livedDate: init.livedDate || todayIso(), suggest: !!init.suggest },
     coords: num(init.lat) != null ? { lat: init.lat, lng: init.lng, coordSource: init.coordSource || 'carte' } : null };
   const bind = k => ({ id: 'pf-' + k, name: k, value: st.v[k], oninput: e => { st.v[k] = e.target.value; }, onchange: e => { st.v[k] = e.target.value; } });
   st.session = uid() + uid();
@@ -1599,11 +1603,12 @@ function openPlaceForm(init){
       await save({ id: uid(), type: 'place', name, kind: v.kind || 'visite', day, time: v.time || null,
         city: v.city.trim() || null, address: v.address.trim() || null,
         lat: coords ? coords.lat : null, lng: coords ? coords.lng : null, coordSource: coords ? coords.coordSource : null,
-        mapsUrl: /^https?:\/\//.test(v.link.trim()) ? v.link.trim() : (st.mapsUrl || null), googlePlaceId: st.gid || null, order: nextOrder(day, v.time || null), status: 'planned', addedDuring: duringTrip(day),
+        mapsUrl: /^https?:\/\//.test(v.link.trim()) ? v.link.trim() : (st.mapsUrl || null), googlePlaceId: st.gid || null, order: v.suggest ? null : nextOrder(day, v.time || null), status: v.suggest ? 'suggested' : 'planned', addedDuring: v.suggest ? null : duringTrip(day),
+        ...(v.suggest ? { suggestedBy: meName(), suggestedAt: new Date().toISOString() } : {}),
         note: v.note.trim() || null, createdBy: meName(), createdAt: new Date().toISOString() },
-        day ? 'Ajouté au ' + fmtDay(day) + ' · ' + name : 'Ajouté aux idées · ' + name);
+        v.suggest ? 'Suggestion envoyée · ' + name : day ? 'Ajouté au ' + fmtDay(day) + ' · ' + name : 'Ajouté aux idées · ' + name);
       close();
-      if (day){ S.day = day; M.sig = ''; refreshDayLegs(day); }
+      if (day && !v.suggest){ S.day = day; M.sig = ''; refreshDayLegs(day); }
     } },
       h('label', { class: 'f' }, 'Nom ou adresse du lieu', h('div', { class: 'row', style: 'flex-wrap:nowrap' },
         h('input', { type: 'text', required: true, placeholder: 'Ex. Fushimi Inari Taisha', autocomplete: 'off', ...bind('name'),
@@ -1631,12 +1636,14 @@ function openPlaceForm(init){
       h('label', { class: 'f' }, 'Lien Google Maps ou coordonnées (facultatif)', h('input', { type: 'text', placeholder: 'Lien « Partager » de Google Maps', ...bind('link') })),
       asLieu ? h('label', { class: 'f' }, 'Source de l’idée (facultatif)', h('input', { type: 'text', placeholder: 'Lien Instagram, site, livre…', ...bind('source') })) : null,
       h('label', { class: 'f' }, 'Note (facultatif)', h('input', { type: 'text', placeholder: asLieu ? 'Pourquoi s’y arrêter, meilleur moment…' : 'Pourquoi y aller, horaires…', ...bind('note') })),
+      !asLieu ? h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'pf-suggest', checked: st.v.suggest ? true : null, onchange: e => { st.v.suggest = e.target.checked; const sb = e.target.form && e.target.form.querySelector('button[type=submit]'); if (sb) sb.textContent = st.v.suggest ? 'Suggérer' : 'Ajouter'; } }),
+        h('span', null, 'Le suggérer aux autres', h('span', { class: 'muted small' }, ' : il n’entre pas dans le programme, les autres choisissent de l’ajouter, de le garder en idée ou de l’ignorer.'))) : null,
       asLieu && st.dups && st.dups.length ? h('div', { class: 'banner warn' }, h('div', null, 'Déjà dans ta bibliothèque à moins de 50 m :'),
         st.dups.map(({ l, d }) => h('div', { class: 'row', style: 'margin-top:6px' }, h('b', null, l.name), h('span', { class: 'muted small' }, fmtDist(d)),
           h('button', { class: 'btn small', type: 'button', onclick: async () => { if (st.v.lived) await L.createVisite(l.id, { date: st.v.livedDate || todayIso() }); close(); L.openLieu(l.id); } }, st.v.lived ? 'Ajouter une visite à ce lieu' : 'Ouvrir ce lieu'))),
         h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'btn small', type: 'button', onclick: () => { st.dupOk = true; f.requestSubmit(); } }, 'Créer quand même un nouveau lieu'))) : null,
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, asLieu ? 'Ajouter à la bibliothèque' : 'Ajouter'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { const v = st.v; startPlacing('Touche la carte pour placer le lieu', c => openPlaceForm({ ...init, name: v.name, kind: v.kind, day: v.day || null, source: v.source, by: v.by, lived: v.lived, livedDate: v.livedDate, lat: c.lat, lng: c.lng, coordSource: 'carte' })); } }, 'Placer sur la carte')));
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, asLieu ? 'Ajouter à la bibliothèque' : st.v.suggest ? 'Suggérer' : 'Ajouter'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { const v = st.v; startPlacing('Touche la carte pour placer le lieu', c => openPlaceForm({ ...init, name: v.name, kind: v.kind, day: v.day || null, suggest: v.suggest, source: v.source, by: v.by, lived: v.lived, livedDate: v.livedDate, lat: c.lat, lng: c.lng, coordSource: 'carte' })); } }, 'Placer sur la carte')));
     return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, sheetHead(asLieu ? 'Repérer un lieu' : 'Nouveau lieu', close), f);
   });
 }
@@ -2256,15 +2263,19 @@ function viewClaude(){
       h('div', { class: 'row' }, presets.map(p => h('button', { class: 'btn', type: 'button', onclick: () => askClaude(p) }, p))),
       h('div', { class: 'row', style: 'flex-wrap:nowrap;align-items:flex-end' }, box, h('button', { class: 'btn primary', type: 'button', onclick: () => { const q = box.value.trim(); if (q) askClaude(q); } }, 'Demander')),
       h('div', { class: 'muted small' }, 'La question s’ouvre dans claude.ai (elle est aussi copiée, au cas où elle ne serait pas pré-remplie). Claude lit le dossier Drive et dépose ses propositions ici.')),
-    h('div', null, h('div', { class: 'eyebrow' }, sugg.length ? sugg.length + ' suggestion' + (sugg.length > 1 ? 's' : '') + ' de Claude' : 'Suggestions de Claude')),
-    sugg.length ? h('div', { class: 'stops panel' }, sugg.map(p => h('div', { class: 'sec sugg', style: 'margin:8px;padding:10px 12px' },
+    h('div', null, h('div', { class: 'eyebrow' }, (n => n ? n + ' suggestion' + (n > 1 ? 's' : '') + ' à décider' : 'Suggestions')(sugg.filter(p => !mySugg(p)).length)),
+      h('div', { class: 'muted small' }, 'De Claude ou de l’un de vous. Pour en faire une : « Ajouter un lieu », puis « Le suggérer aux autres ».')),
+    sugg.length ? h('div', { class: 'stops panel' }, [...sugg.filter(p => !mySugg(p)), ...sugg.filter(mySugg)].map(p => h('div', { class: 'sec sugg' + (mySugg(p) ? ' mine' : ''), style: 'margin:8px;padding:10px 12px' },
       h('div', { class: 'spread' }, h('strong', null, p.name), kindChip(p.kind)),
+      h('div', { class: 'small' }, h('span', { class: 'chip' + (p.suggestedBy ? ' solid' : '') }, mySugg(p) ? 'Ta suggestion · en attente' : 'De ' + suggBy(p)),
+        p.city || p.day ? h('span', { class: 'muted' }, ' ' + [p.city, p.day ? 'pour le ' + fmtDay(p.day) : null].filter(Boolean).join(' · ')) : null),
       p.note ? h('div', { class: 'muted', style: 'font-size:13.5px' }, p.note) : null,
-      p.city ? h('div', { class: 'muted small' }, p.city + (p.day ? ' · proposé pour le ' + fmtDay(p.day) : '')) : null,
-      h('div', { class: 'row' },
-        day ? h('button', { class: 'btn primary', type: 'button', onclick: () => save({ id: p.id, status: 'planned', day: p.day || day, order: nextOrder(p.day || day, p.time, p.id), addedDuring: duringTrip(p.day || day) }, 'Ajouté au ' + fmtDay(p.day || day)) }, 'Ajouter au ' + fmtDay(p.day || day)) : null,
-        h('button', { class: 'btn', type: 'button', onclick: () => save({ id: p.id, status: 'planned', day: null }, 'Gardé en idée') }, 'Garder en idée'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => removeItem(p.id) }, 'Ignorer'))))) :
+      mySugg(p)
+        ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => save({ id: p.id, deleted: true }, 'Suggestion retirée') }, 'Retirer ma suggestion'))
+        : h('div', { class: 'row' },
+          day ? h('button', { class: 'btn primary', type: 'button', onclick: () => save({ id: p.id, status: 'planned', day: p.day || day, order: nextOrder(p.day || day, p.time, p.id), addedDuring: duringTrip(p.day || day), decidedBy: meName() }, 'Ajouté au ' + fmtDay(p.day || day)) }, 'Ajouter au ' + fmtDay(p.day || day)) : null,
+          h('button', { class: 'btn', type: 'button', onclick: () => save({ id: p.id, status: 'planned', day: null, order: null, decidedBy: meName() }, 'Gardé en idée') }, 'Garder en idée'),
+          h('button', { class: 'btn ghost', type: 'button', onclick: () => save({ id: p.id, deleted: true, decidedBy: meName() }, 'Suggestion ignorée') }, 'Ignorer'))))) :
       h('div', { class: 'panel empty' }, h('span', null, 'Aucune suggestion en attente.')),
     recapPanel(),
   ];
