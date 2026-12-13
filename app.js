@@ -8,7 +8,6 @@ import { walkRoute, transitNear, poisAlong, shapeCoords, navitimeRoutes, transla
 import { installLieux } from './lieux.js';
 import { installFrise } from './frise.js';
 import { installYamato } from './yamato.js';
-import { installGuide } from './guide.js';
 
 /* ================= utilitaires ================= */
 const $ = s => document.querySelector(s);
@@ -2332,7 +2331,7 @@ function openTripSheet(){
       h('div', { class: 'muted small' }, 'La clé est rangée dans le dossier Drive du voyage, pas dans le code public. Restreinte au site Tabi et aux API Maps Embed, Maps JavaScript et Places (New).')),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Prise en main'),
       h('div', { class: 'small' }, 'Les fonctions essentielles en neuf fiches, avec un bouton pour te montrer où toucher.'),
-      h('div', null, GD.button())),
+      h('div', null, GD ? GD.button() : h('span', { class: 'muted small' }, 'Guide indisponible pour l’instant : recharge l’appli.'))),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Consommation Google et NAVITIME'), ...usagePanel()),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Carte hors ligne'),
       h('div', { class: 'small' }, 'Télécharge le fond de carte autour de tous les lieux du voyage, à faire en Wi-Fi avant le départ.'),
@@ -2399,7 +2398,9 @@ const L = installLieux({ h, S, all, live, save, toast, uid, meName, num, dist, f
 const FR = installFrise({ h, S, all, live, save, toast, fmtDay, todayIso, tripDays, trip, daySeq, bookings, bookingsOf, mediaOf, places, placesOf,
   openPlace, openBooking, openSheet, sheetHead, kindIcon, kindKey, KINDS, LS, renderAll });
 const YM = installYamato({ h, S, all, live, save, toast, uid, meName, fmtDay, todayIso, bookings, places, openSheet, sheetHead, LS, schedule });
-GD = installGuide({ h, S, LS, openSheet, sheetHead, switchView, openTripSheet, toast, ICONS, trip });
+// Le guide est chargé à part : s'il manque (mise à jour en cours, réseau), l'appli démarre quand même.
+import('./guide.js').then(m => { GD = m.installGuide({ h, S, LS, openSheet, sheetHead, switchView, openTripSheet, toast, ICONS, trip }); renderAll(); })
+  .catch(e => console.warn('Tabi guide', e));
 
 /* ================= démarrage ================= */
 (async function boot(){

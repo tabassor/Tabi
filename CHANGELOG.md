@@ -2,6 +2,10 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v30 · contrat v7 — 13/12/2026
+- Correctif : écran blanc au premier lancement de la v29 sur le téléphone de Felipe. Cause probable : `guide.js` demandé pendant la publication GitHub Pages, introuvable, ce qui bloque tout le module principal (reproduit en local en simulant le fichier manquant). Le guide est maintenant chargé à part : s'il manque, l'appli démarre sans lui.
+- Filet de sécurité dans `index.html` : si l'appli n'a pas démarré au bout de 12 s, elle affiche la cause (fichier introuvable ou erreur) et un bouton « Recharger proprement » qui vide le cache de l'appli sans toucher aux données.
+
 ## v29 · contrat v7 — 13/12/2026
 - « Premiers pas » (`guide.js`) : neuf fiches sur l'essentiel (onglets, ajouter un lieu, tamponner, photos, Je suis ici et Capturer, billets, carte adresse, Claude, hors ligne), avec un bouton « Me montrer » qui ouvre le bon onglet et fait clignoter le bouton concerné. S'ouvre une fois par appareil après la connexion, puis depuis « Voyage et réglages » › Prise en main.
 - Suggestions entre nous : dans « Ajouter un lieu », la case « Le suggérer aux autres » crée une suggestion au lieu d'une étape. Elle apparaît dans l'onglet Claude avec son auteur (« De Lucie », « De Claude »), à côté de celles de Claude : « Ajouter au … », « Garder en idée » ou « Ignorer ». La pastille de l'onglet ne compte que les suggestions des autres ; l'auteur voit la sienne « en attente » et peut la retirer. Ignorer ou retirer pose une pierre tombale (`deleted: true`), ce qui marche même pour un fichier Drive créé par quelqu'un d'autre.

@@ -35,6 +35,28 @@
 <nav class="tabs" id="tabs" aria-label="Sections"></nav>
 <div id="sheetRoot"></div>
 <div id="toastRoot"></div>
+<script>
+// Filet de sécurité : si l'appli n'a pas démarré au bout de 12 s, dire pourquoi et proposer de recharger proprement
+// (sans toucher aux données du voyage, qui restent dans IndexedDB et dans le Drive).
+(function(){
+  var err = '';
+  addEventListener('error', function(e){ var t = e.target; err = (t && t !== window && (t.src || t.href)) ? 'Fichier introuvable : ' + String(t.src || t.href).split('/').pop() : (e.message || '') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); }, true);
+  addEventListener('unhandledrejection', function(e){ err = String(e.reason && e.reason.message || e.reason); });
+  setTimeout(function(){
+    var tabs = document.getElementById('tabs'); if (!tabs || tabs.children.length) return;
+    var d = document.createElement('div'); d.className = 'boot-fail';
+    d.innerHTML = '<b>Tabi n’a pas démarré.</b><span></span><button type="button">Recharger proprement</button><small>Tes données ne sont pas effacées.</small>';
+    d.querySelector('span').textContent = err || 'Chargement trop long ou interrompu.';
+    d.querySelector('button').onclick = function(){
+      var jobs = [];
+      if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); }));
+      if (window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k.indexOf('tabi-shell') === 0; }).map(function(k){ return caches.delete(k); })); }));
+      Promise.all(jobs).catch(function(){}).then(function(){ location.replace(location.pathname + '?r=' + Date.now()); });
+    };
+    (document.getElementById('main') || document.body).appendChild(d);
+  }, 12000);
+})();
+</script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="vendor/maplibre-gl.js"></script>
 <script type="module" src="app.js"></script>

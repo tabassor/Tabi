@@ -627,3 +627,9 @@ span.lthumb .ki{width:22px;height:22px}
 .guide-spot{position:relative;z-index:2;animation:guideSpot 1s ease-in-out 3}
 @keyframes guideSpot{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 6px var(--stamp-soft),0 0 0 9px var(--stamp)}}
 @media (prefers-reduced-motion: reduce){.guide-spot{animation:none;outline:3px solid var(--stamp);outline-offset:3px}}
+
+/* ---- démarrage raté (v30) ---- */
+.boot-fail{margin:24px 16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.boot-fail span{color:var(--muted);font-size:14px;word-break:break-word}
+.boot-fail button{border:0;border-radius:8px;padding:9px 14px;background:var(--stamp);color:#fff;font-weight:600;font-size:15px}
+.boot-fail small{color:var(--muted)}
