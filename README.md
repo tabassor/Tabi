@@ -86,6 +86,10 @@ Sources (vérifiées le 06/12/2026) : FAQ Yamato [4072](https://faq.kuronekoyama
 
 La version de l'appli et du contrat de données est affichée en bas de « Voyage et réglages ».
 
+## Premiers pas (v29)
+
+Code : `guide.js`. Guide en neuf fiches, une à la fois (Précédent, Suivant, points pour sauter), pour Lucie et les filles. « Me montrer » ferme le guide, ouvre l'onglet et fait clignoter le bouton visé (repéré par son texte ; mettre à jour `STEPS` si un libellé change). Ouverture automatique une seule fois par appareil (`localStorage` `tabi.guide.v1`), puis depuis « Voyage et réglages ».
+
 ## Identité graphique (v21)
 
 Base « ligne de train » (signalétique ferroviaire japonaise) et touche « washi et hanko » :

@@ -2,6 +2,10 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v29 · contrat v6 — 13/12/2026
+- « Premiers pas » (`guide.js`) : neuf fiches sur l'essentiel (onglets, ajouter un lieu, tamponner, photos, Je suis ici et Capturer, billets, carte adresse, Claude, hors ligne), avec un bouton « Me montrer » qui ouvre le bon onglet et fait clignoter le bouton concerné. S'ouvre une fois par appareil après la connexion, puis depuis « Voyage et réglages » › Prise en main.
+- `config.js` : version remise en phase avec le service worker (elle était restée à 27 en v28).
+
 ## v28 · contrat v6 — 12/12/2026
 - Trajets : une étape de type transport s'affiche comme un billet (coins coupés, pointillés) au lieu du rond, nom en italique, avec son statut : « Réservé », « À réserver » ou « Sans réservation » (liste du jour et frise ; nouvelle pastille grise « trajet sans réservation » dans la légende de la frise). Décision du 07/12.
 - Icône d'écran d'accueil : sceau 旅 vermillon (icônes 180, 192, 512, maskable, SVG). Pour la voir sur un téléphone, réinstaller l'appli sur l'écran d'accueil.

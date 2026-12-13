@@ -611,3 +611,19 @@ span.lthumb .ki{width:22px;height:22px}
 .pst-free{background:var(--muted)}
 .fr-st.trajet .fr-n{font-style:italic}
 .fr-st.trajet .fr-n::before{content:"⇢ ";font-style:normal;color:var(--muted)}
+
+/* ---- Premiers pas (v29) ---- */
+.guide-card p{margin:2px 0 0;line-height:1.5}
+.guide-ic{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--stamp-soft);color:var(--stamp)}
+.guide-ic svg{width:24px;height:24px}
+.guide-tabs{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0;font-size:14px}
+.guide-tabs dt{font-weight:700} .guide-tabs dd{margin:0;color:var(--muted)}
+.guide-tip{border-left:3px solid var(--stamp);padding-left:10px}
+.guide-card .btn{margin-top:4px}
+.sec.guide-nav{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding-bottom:14px}
+.guide-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.guide-dots button{width:8px;height:8px;padding:0;border:0;border-radius:50%;background:var(--line);cursor:pointer}
+.guide-dots button.on{background:var(--stamp);width:18px;border-radius:4px}
+.guide-spot{position:relative;z-index:2;animation:guideSpot 1s ease-in-out 3}
+@keyframes guideSpot{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 6px var(--stamp-soft),0 0 0 9px var(--stamp)}}
+@media (prefers-reduced-motion: reduce){.guide-spot{animation:none;outline:3px solid var(--stamp);outline-offset:3px}}

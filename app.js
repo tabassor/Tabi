@@ -8,6 +8,7 @@ import { walkRoute, transitNear, poisAlong, shapeCoords, navitimeRoutes, transla
 import { installLieux } from './lieux.js';
 import { installFrise } from './frise.js';
 import { installYamato } from './yamato.js';
+import { installGuide } from './guide.js';
 
 /* ================= utilitaires ================= */
 const $ = s => document.querySelector(s);
@@ -26,6 +27,7 @@ function h(tag, attrs, ...kids){
   return el;
 }
 const LS = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} } };
+let GD = null; // guide « Premiers pas » (guide.js), installé plus bas
 function toast(msg){ const r = $('#toastRoot'); r.replaceChildren(h('div', { class: 'toast', role: 'status' }, msg)); clearTimeout(toast.t); toast.t = setTimeout(() => r.replaceChildren(), 3400); }
 const pad2 = n => String(n).padStart(2, '0');
 const isoDay = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
@@ -335,6 +337,7 @@ function renderAll(){
   if (S.view === 'jour' || S.view === 'itin' || S.view === 'lieux') updateMap();
   if (S.sheet) S.sheet.render();
   window.scrollTo(0, y);
+  if (GD) GD.maybeAuto();
 }
 
 /* ---- dérivés ---- */
@@ -2316,6 +2319,9 @@ function openTripSheet(){
           await save({ id: 'config', type: 'config', mapsEmbedKey: v || null }, v ? 'Clé enregistrée dans le Drive' : 'Clé retirée'); } },
         h('input', { type: 'text', id: 'cfg-gkey', value: gKey(), placeholder: 'Clé Maps Embed API (AIza…)', autocomplete: 'off', style: 'flex:1' }), h('button', { class: 'btn', type: 'submit' }, 'Enregistrer')); return f; })(),
       h('div', { class: 'muted small' }, 'La clé est rangée dans le dossier Drive du voyage, pas dans le code public. Restreinte au site Tabi et aux API Maps Embed, Maps JavaScript et Places (New).')),
+    h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Prise en main'),
+      h('div', { class: 'small' }, 'Les fonctions essentielles en neuf fiches, avec un bouton pour te montrer où toucher.'),
+      h('div', null, GD.button())),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Consommation Google et NAVITIME'), ...usagePanel()),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Carte hors ligne'),
       h('div', { class: 'small' }, 'Télécharge le fond de carte autour de tous les lieux du voyage, à faire en Wi-Fi avant le départ.'),
@@ -2382,6 +2388,7 @@ const L = installLieux({ h, S, all, live, save, toast, uid, meName, num, dist, f
 const FR = installFrise({ h, S, all, live, save, toast, fmtDay, todayIso, tripDays, trip, daySeq, bookings, bookingsOf, mediaOf, places, placesOf,
   openPlace, openBooking, openSheet, sheetHead, kindIcon, kindKey, KINDS, LS, renderAll });
 const YM = installYamato({ h, S, all, live, save, toast, uid, meName, fmtDay, todayIso, bookings, places, openSheet, sheetHead, LS, schedule });
+GD = installGuide({ h, S, LS, openSheet, sheetHead, switchView, openTripSheet, toast, ICONS, trip });
 
 /* ================= démarrage ================= */
 (async function boot(){
