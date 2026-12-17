@@ -94,6 +94,14 @@ Code : `guide.js`. Guide en neuf fiches, une à la fois (Précédent, Suivant, p
 
 Une suggestion est un `place` en `status: "suggested"`. Claude en dépose (sans `suggestedBy`) ; chacun peut en faire depuis « Ajouter un lieu » › « Le suggérer aux autres » (`suggestedBy` = prénom du compte Google). Elles sont listées dans l'onglet Claude ; la pastille ne compte que celles des autres. Décider note `decidedBy` ; Ignorer et Retirer posent une pierre tombale plutôt que de supprimer le fichier, que seul son propriétaire Drive pourrait mettre à la corbeille.
 
+## Listes de départ (v31)
+
+Code : `listes.js`, chargé à part (comme `guide.js`) : s'il manque ou plante, l'appli démarre et l'itinéraire s'affiche sans lui ; chaque appel depuis `app.js` passe par `safe()`. Deux listes rattachées au voyage (« Maison », « Valises »), un fichier `check` par élément (contrat v8). Carte « Listes de départ » en tête de Journée et d'Itinéraire jusqu'au départ (puis tant qu'il reste quelque chose à cocher, jusqu'à la fin du voyage), entrée permanente dans « Voyage et réglages ». Vue « Mes éléments » (ce qui est attribué à la personne choisie, puis ce qui est pour tous ; le prénom du compte Google est reconnu sans tenir compte des accents) et vue « Tout » (responsable modifiable, qui a coché quoi et quand). Compteur par liste. Les prénoms viennent de l'élément `voyageurs` (modifiable en bas du panneau), jamais du code.
+
+## Note pratique (v31)
+
+Code : `pratique.js`, chargé à part comme `listes.js`. Texte libre et photos sur n'importe quelle étape (lieu, rendez-vous, hôtel) : place de parking, numéro de chambre, code de consigne, casier aux bains. Affichée sur la carte de l'étape dans la journée (bloc jaune メモ, deux vignettes) ; un toucher ouvre la note avec les photos en grand. Saisie en tête de la fiche du lieu ou de la réservation. Données : `memo` + `media` `role: "pratique"` (contrat v8).
+
 ## Identité graphique (v21)
 
 Base « ligne de train » (signalétique ferroviaire japonaise) et touche « washi et hanko » :

@@ -31,6 +31,10 @@ const suggBy = p => p.suggestedBy || 'Claude';
 const mySugg = p => !!p.suggestedBy && p.suggestedBy === meName();
 const pendingSugg = () => all('place').filter(p => p.status === 'suggested' && !mySugg(p)).length;
 let GD = null; // guide « Premiers pas » (guide.js), installé plus bas
+// Listes de départ (listes.js) et note pratique (pratique.js) : chargées à part, chaque appel est protégé.
+// Si l'un de ces modules manque ou plante, il disparaît de l'écran et l'itinéraire s'affiche normalement.
+let LI = null, PR = null;
+const safe = (f, where) => { try { return f(); } catch (e){ console.warn('Tabi module ' + (where || ''), e); return null; } };
 function toast(msg){ const r = $('#toastRoot'); r.replaceChildren(h('div', { class: 'toast', role: 'status' }, msg)); clearTimeout(toast.t); toast.t = setTimeout(() => r.replaceChildren(), 3400); }
 const pad2 = n => String(n).padStart(2, '0');
 const isoDay = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
@@ -818,6 +822,7 @@ function renderMain(){
   }
   const out = [];
   if (S.syncErr) out.push(h('div', { class: 'banner warn' }, S.syncErr));
+  if ((S.view === 'jour' || S.view === 'itin') && LI) out.push(safe(() => LI.homeCard(), 'listes'));
   if (S.view === 'jour') out.push(...viewDay());
   else if (S.view === 'itin') out.push(...viewItin());
   else if (S.view === 'resa') out.push(...viewBookings());
@@ -1004,7 +1009,8 @@ function anchorRow(a, label, from, hint, col){
       h('div', { class: 'eyebrow' }, label), h('div', { class: 'name' }, a.name),
       h('div', { class: 'meta' }, sub ? h('span', { class: 'mono muted small' }, sub) : null,
         num(a.lat) == null ? h('span', { class: 'chip' }, 'Sans position') : null,
-        a.guessed ? h('span', { class: 'chip warn' }, 'Date de départ manquante') : null)),
+        a.guessed ? h('span', { class: 'chip warn' }, 'Date de départ manquante') : null),
+      PR ? safe(() => PR.cardBlock({ bookingId: a.bookingId }), 'pratique') : null),
     from && hasPos(from) && hasPos(a) ? h('a', { class: 'btn ghost', href: legUrlFor(from, a), target: '_blank', rel: 'noopener', 'aria-label': 'Google Maps vers ' + a.name }, 'Y aller')
       : h('a', { class: 'btn ghost', href: placeUrl(a), target: '_blank', rel: 'noopener' }, 'Maps'));
 }
@@ -1029,7 +1035,8 @@ function stopRow(p, i, from){
         np ? h('span', { class: 'muted small' }, np + ' photo' + (np > 1 ? 's' : '')) : null,
         p.tabelogScore ? h('span', { class: 'chip k-resto', title: 'Note Tabelog' }, '食べログ ' + p.tabelogScore) : null,
         nn ? h('span', { class: 'muted small' }, nn + ' note' + (nn > 1 ? 's' : '')) : null,
-        p._pending ? h('span', { class: 'muted small' }, '· non synchronisé') : null)),
+        p._pending ? h('span', { class: 'muted small' }, '· non synchronisé') : null),
+      PR ? safe(() => PR.cardBlock({ placeId: p.id }), 'pratique') : null),
     from && hasPos(from) && hasPos(p) ? h('a', { class: 'btn ghost', href: legUrlFor(from, p), target: '_blank', rel: 'noopener', 'aria-label': 'Google Maps vers ' + p.name }, 'Y aller')
       : h('a', { class: 'btn ghost', href: placeUrl(p), target: '_blank', rel: 'noopener' }, 'Maps'));
 }
@@ -1042,7 +1049,8 @@ function eventRow(e, i, from){
       h('div', { class: 'name' }, e.time ? h('span', { class: 'mono muted', style: 'font-weight:600;margin-right:6px' }, e.time) : null, e.name),
       h('div', { class: 'meta' }, kindChip(e.kind), h('span', { class: 'chip solid' }, 'Réservé'),
         (n => n ? h('span', { class: 'muted small' }, n + ' photo' + (n > 1 ? 's' : '')) : null)(mediaOf('bookingId', e.bookingId, 'photo').length),
-        num(e.lat) == null ? h('span', { class: 'chip', title: 'Ajoute une adresse ou crée le lieu depuis la réservation' }, 'Sans position') : (e.coordSource === 'estime' ? h('span', { class: 'chip', title: 'Position estimée' }, '≈ position') : null))),
+        num(e.lat) == null ? h('span', { class: 'chip', title: 'Ajoute une adresse ou crée le lieu depuis la réservation' }, 'Sans position') : (e.coordSource === 'estime' ? h('span', { class: 'chip', title: 'Position estimée' }, '≈ position') : null)),
+      PR ? safe(() => PR.cardBlock({ bookingId: e.bookingId }), 'pratique') : null),
     from && hasPos(from) && hasPos(e) ? h('a', { class: 'btn ghost', href: legUrlFor(from, e), target: '_blank', rel: 'noopener', 'aria-label': 'Google Maps vers ' + e.name }, 'Y aller')
       : (hasPos(e) || e.address ? h('a', { class: 'btn ghost', href: placeUrl(e), target: '_blank', rel: 'noopener' }, 'Maps') : h('span')));
 }
@@ -1738,6 +1746,7 @@ function openPlace(id){
           p.status !== 'suggested' ? YM.button({ placeId: id }) : null,
           p.kind === 'resto' || p.kind === 'cafe' || p.tabelogUrl ? h('a', { class: 'btn', href: tabelogUrl(p), target: '_blank', rel: 'noopener' }, 'Tabelog' + (p.tabelogScore ? ' · ' + p.tabelogScore : '')) : null,
           num(p.lat) != null && M.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { close(); if (S.view !== 'jour'){ S.view = 'jour'; renderAll(); } M.eng && M.eng.fly(p, 16); M.el.scrollIntoView({ block: 'center' }); } }, 'Voir sur la carte') : null)),
+      PR && p.status !== 'suggested' ? safe(() => PR.section({ placeId: id }), 'pratique') : null,
       h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Photos'),
         photos.length ? thumbs(photos) : h('span', { class: 'muted' }, 'Pas encore de photo.'),
         uploadButton('Ajouter des photos', 'image/*', { role: 'photo', placeId: id, day: p.day || null }, true)),
@@ -2120,6 +2129,7 @@ function openBooking(id){
           b.gmailUrl ? h('a', { class: 'btn', href: b.gmailUrl, target: '_blank', rel: 'noopener' }, 'Ouvrir le mail') : null,
           place ? h('button', { class: 'btn', type: 'button', onclick: () => openPlace(place.id) }, 'Voir le lieu') : null),
         b.gmailUrl ? h('div', { class: 'muted small' }, 'Le mail ne s’ouvre que dans la boîte Gmail qui l’a reçu. Pour que vous l’ayez tous les deux, joins le billet ci-dessous.') : null),
+      PR ? safe(() => PR.section({ bookingId: id }), 'pratique') : null,
       bookingFollow(b),
       h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Billets et documents'),
         tickets.length ? tickets.map(m => h('div', { class: 'row', style: 'flex-wrap:nowrap' },
@@ -2324,6 +2334,8 @@ function openTripSheet(){
   openSheet(close => h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Voyage et réglages' },
     sheetHead('Voyage et réglages', close),
     trip() ? h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Ce voyage'), tripForm(false)) : null,
+    trip() ? h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Listes de départ'),
+      LI ? safe(() => LI.tripEntry(), 'listes') : h('span', { class: 'muted small' }, 'Listes indisponibles pour l’instant : recharge l’appli.')) : null,
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Carte Google intégrée'),
       (() => { const f = h('form', { class: 'row', style: 'flex-wrap:nowrap', onsubmit: async e => { e.preventDefault(); const v = f.querySelector('input').value.trim(); f.querySelector('input').blur();
           await save({ id: 'config', type: 'config', mapsEmbedKey: v || null }, v ? 'Clé enregistrée dans le Drive' : 'Clé retirée'); } },
@@ -2401,6 +2413,10 @@ const YM = installYamato({ h, S, all, live, save, toast, uid, meName, fmtDay, to
 // Le guide est chargé à part : s'il manque (mise à jour en cours, réseau), l'appli démarre quand même.
 import('./guide.js').then(m => { GD = m.installGuide({ h, S, LS, openSheet, sheetHead, switchView, openTripSheet, toast, ICONS, trip }); renderAll(); })
   .catch(e => console.warn('Tabi guide', e));
+import('./listes.js').then(m => { LI = m.installListes({ h, S, all, live, save, toast, uid, meName, trip, todayIso, fmtDay, fmtTime, isoDay, openSheet, sheetHead, LS, syncNow }); renderAll(); })
+  .catch(e => console.warn('Tabi listes', e));
+import('./pratique.js').then(m => { PR = m.installPratique({ h, S, all, live, save, toast, meName, openSheet, sheetHead, addMediaFile, mediaUrl, fmtDay, fmtTime, isoDay }); renderAll(); })
+  .catch(e => console.warn('Tabi pratique', e));
 
 /* ================= démarrage ================= */
 (async function boot(){

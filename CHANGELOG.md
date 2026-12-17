@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v31 · contrat v8 — 17/12/2026
+- Listes de départ (`listes.js`) : « Maison » et « Valises », un responsable par élément (un prénom ou « tous »), cases à cocher partagées, vues « Mes éléments » et « Tout » (qui a coché quoi), compteur par liste, carte d'accès en tête de Journée et d'Itinéraire, entrée dans « Voyage et réglages ».
+- Note pratique sur chaque étape (`pratique.js`) : texte et photos, visibles directement sur la carte de l'étape.
+- Les deux modules sont chargés à part et chaque appel est protégé : une panne dans les listes ou les notes n'empêche pas l'itinéraire de s'afficher.
+- Contrat v8 (ajout seul) : types `checklist`, `check`, `travelers`, `memo`, rôle `pratique` des `media`. Les données v7 restent lues sans changement ; la v30 ignore les nouveaux types.
+
 ## v30 · contrat v7 — 13/12/2026
 - Correctif : écran blanc au premier lancement de la v29 sur le téléphone de Felipe. Cause probable : `guide.js` demandé pendant la publication GitHub Pages, introuvable, ce qui bloque tout le module principal (reproduit en local en simulant le fichier manquant). Le guide est maintenant chargé à part : s'il manque, l'appli démarre sans lui.
 - Filet de sécurité dans `index.html` : si l'appli n'a pas démarré au bout de 12 s, elle affiche la cause (fichier introuvable ou erreur) et un bouton « Recharger proprement » qui vide le cache de l'appli sans toucher aux données.

@@ -1,4 +1,4 @@
-<!-- tabi-readme v7 -->
+<!-- tabi-readme v8 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -26,10 +26,14 @@ Champs communs : `id` (chaîne unique **tous types confondus** : un lieu et sa r
 | `place` | `name`, `nameJa`, `kind` (visite, temple, musee, expo, parc, vue, facade, ambiance, photo, magasin, resto, cafe, onsen, activite, hotel, transport, autre), `lieuId` (lieu de la bibliothèque, facultatif), `day` (AAAA-MM-JJ ou null = idée), `order`, `time` (HH:MM), `city`, `address`, `addressJa` (adresse en japonais, affichée en grand pour un chauffeur de taxi), `phone`, `lat`, `lng`, `coordSource` (lien, saisie, carte, osm, google, gps, estime), `mapsUrl`, `status` (planned, visited, skipped, suggested), `suggestedBy`, `suggestedAt`, `decidedBy`, `visitedAt`, `visitedBy`, `addedDuring`, `note`, `tabelogUrl`, `tabelogScore`, `booking`, `bookingUrl`, `bookingOpens`, `options`, `private` (voir « Réservations à faire ») |
 | `booking` | `title`, `nameJa`, `kind` (hotel, resto, activite, transport, bagages, autre), `date`, `time`, `endDate`, `endTime`, `checkinUntil` (hôtel : heure d'arrivée au plus tard), `confirmation`, `address`, `addressJa`, `phone`, `city`, `lat`, `lng`, `details`, `cancelled`, `placeId`, `gmailUrl`, `gmailThreadId`, `source` (gmail, manuel), `todos`, `deadlines`, `toPay` (voir ci-dessous), `private` (true = jamais imprimé), `yamato` (bordereau de bagages, voir « Bordereau Yamato ») |
 | `note` | `text`, `placeId`, `bookingId`, `day`, `by`, `at` |
-| `media` | `role` (photo, billet, capture), `fileId` (fichier Drive), `placeId`, `bookingId`, `lieuId`, `visiteId`, `day`, `name`, `mime`, `thumb`, `caption`, `by`, `at`, `takenAt`, `takenLocal` (heure locale de prise de vue, EXIF), `gps` (`lat`, `lng` de la photo), `linkedBy` (gps, heure, main) |
+| `media` | `role` (photo, billet, capture, pratique), `fileId` (fichier Drive), `placeId`, `bookingId`, `lieuId`, `visiteId`, `day`, `name`, `mime`, `thumb`, `caption`, `by`, `at`, `takenAt`, `takenLocal` (heure locale de prise de vue, EXIF), `gps` (`lat`, `lng` de la photo), `linkedBy` (gps, heure, main) |
 | `recap` | `section` (ouvert, decision, idee), `text`, `by`, `at`, `done` |
 | `lieu` (id = code `TB-XXXXXX`) | bibliothèque de lieux, hors des journées : `name`, `nameJa`, `nameKana` (lecture), `kind`, `lat`, `lng`, `coordSource`, `heading` (direction du regard, degrés), `city`, `country`, `address`, `addressJa`, `seasons` (printemps, ete, automne, hiver), `moments` (matin, journee, doree, soir, nuit), `tags`, `detour` (passage, detour, expres), `access`, `note`, `verdict` (super, bien, bof), `private`, `source` (`url`, `text`, `mediaId`, `at`), `refPhoto`, `by`, `createdAt`, `mergedInto` |
 | `visite` | passage à un lieu : `lieuId`, `n` (numéro, jamais réutilisé), `date`, `time`, `season`, `verdict`, `phrase`, `photo`, `by`, `stepId`, `printedAt`, `printedFormat` (L, 2L, 10x15, 13x18), `formerly` |
+| `checklist` (depuis v8) | liste de départ du voyage : `name` (« Maison », « Valises »), `kind` (`depart`), `order`, `defaultAssignee` (prénom ou `tous`) |
+| `check` (depuis v8) | élément d'une liste, un fichier par élément : `listId` (id de la `checklist`), `label`, `assignee` (prénom ou `tous`), `done`, `doneBy`, `doneAt` (ISO), `order`, `by`, `at` |
+| `travelers` (id `voyageurs`, depuis v8) | `names` : prénoms à qui l'on peut attribuer un élément de liste (prénom du compte Google, pour que « Mes éléments » le reconnaisse) |
+| `memo` (depuis v8) | note pratique d'une étape, une par étape, id `memo-<id de l'étape>` : `placeId` ou `bookingId`, `text`, `by`, `at` ; ses photos sont des `media` de `role: "pratique"` rattachées par le même `placeId` ou `bookingId` |
 | `leg` (géré par l'appli) | trajet entre deux étapes : ne jamais créer ni modifier |
 
 Suivi d'une réservation (tableaux, tous facultatifs) :
@@ -60,6 +64,15 @@ Une `booking` de `kind: "bagages"` peut porter un objet facultatif `yamato`, éc
 `srcId` = `id` de la réservation ou de l'étape d'où l'adresse a été reprise (`addressJa`, sinon `address`). `mode: "centre"` = retrait en agence Yamato (宅急便センター受け取りサービス). Le numéro de suivi va dans `confirmation`. Les lignes de `deadlines` et `todos` créées par la fiche portent `"src": "yamato"` (l'appli les remplace quand on modifie la fiche). Claude ne crée pas d'objet `yamato` : il laisse la famille remplir la fiche. Les fichiers v5 restent lus sans changement.
 
 Une photo se rattache à une étape par `placeId` (lieu) ou `bookingId` (rendez-vous ou hôtel sans lieu) ; sans les deux, elle reste au journal du jour (`day`).
+
+## Listes de départ et notes pratiques (depuis v8)
+
+- Une liste de départ = une `checklist` ; chacun de ses éléments = un fichier `check` à part, pour que deux personnes puissent cocher en même temps sans s'écraser. Cocher : `done: true`, `doneBy` (prénom), `doneAt`. Décocher : `done: false`, `doneBy` et `doneAt` à `null`.
+- `assignee: "tous"` = pour tout le monde (un seul coche suffit). Absent = `tous`.
+- Retirer un élément : nouvelle version avec `deleted: true` (règle 2), jamais de mise à la corbeille.
+- Une note pratique (`memo`) se lit sur la carte de l'étape dans la journée. Ses photos (`role: "pratique"`) ne sont jamais montrées dans les souvenirs ni dans les photos de l'étape.
+- Claude peut ajouter un élément de liste ou corriger un libellé (règle 2) ; il ne coche ni ne décoche jamais à la place de la famille.
+- Les fichiers v7 restent lus sans changement : rien n'a changé dans les autres types.
 
 ## Réservations à faire (étapes `place`, depuis v5)
 
