@@ -2,7 +2,7 @@
 // sont publics par nature ; l'accès aux données reste protégé par les comptes Google.
 export const CONFIG = {
   // Version de l'appli (doit suivre `tabi-shell-vN` dans sw.js) et du contrat de données (drive-readme.md).
-  version: 31,
+  version: 32,
   readmeVersion: 8,
   // ID client OAuth « Application Web » créé dans Google Cloud Console (projet Tabi).
   clientId: '893519171813-v1pocjj1q8jk9jaha2nhln62916nam0b.apps.googleusercontent.com',

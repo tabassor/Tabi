@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v32 · contrat v8 — 19/12/2026
+- « 🔎 À proximité » sur la fiche d'une étape et d'une réservation : Konbini, Restaurant, Café, Pharmacie, Distributeur (ATM) ou recherche libre, ouverts dans Google Maps autour de l'étape (pas de la position du téléphone). Au Japon, termes japonais (コンビニ, レストラン, カフェ, 薬局, ATM).
+- Android : intent officiel `geo:lat,lng?z=16&q=…` (appli Google Maps). iPhone et ordinateur : lien `google.com/maps/search/<terme>/@lat,lng,16z`, format non documenté par Google.
+- Sans position précise : recherche « <terme> near <adresse> » (adresse japonaise d'abord) ; ni position ni adresse : pas de bouton.
+- C'est un lien : rien n'est écrit dans les données. Contrat inchangé (v8).
+
 ## v31 · contrat v8 — 17/12/2026
 - Listes de départ (`listes.js`) : « Maison » et « Valises », un responsable par élément (un prénom ou « tous »), cases à cocher partagées, vues « Mes éléments » et « Tout » (qui a coché quoi), compteur par liste, carte d'accès en tête de Journée et d'Itinéraire, entrée dans « Voyage et réglages ».
 - Note pratique sur chaque étape (`pratique.js`) : texte et photos, visibles directement sur la carte de l'étape.

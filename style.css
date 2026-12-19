@@ -633,3 +633,10 @@ span.lthumb .ki{width:22px;height:22px}
 .boot-fail span{color:var(--muted);font-size:14px;word-break:break-word}
 .boot-fail button{border:0;border-radius:8px;padding:9px 14px;background:var(--stamp);color:#fff;font-weight:600;font-size:15px}
 .boot-fail small{color:var(--muted)}
+
+/* « À proximité » (v32) : choix de recherche Google Maps autour d'une étape */
+details.near { display: block; margin-top: 8px; }
+details.near > summary { list-style: none; display: flex; width: max-content; cursor: pointer; }
+details.near > summary::-webkit-details-marker { display: none; }
+details.near[open] > summary { opacity: .75; }
+details.near .near-box { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }

@@ -435,6 +435,58 @@ function insertByTime(list, e){
 function placeQuery(p){ if (num(p.lat) != null && p.coordSource && p.coordSource !== 'estime') return p.lat + ',' + p.lng; return [p.name, p.address || p.city].filter(Boolean).join(', '); }
 const tabelogUrl = p => p.tabelogUrl || 'https://www.google.com/search?q=' + encodeURIComponent('site:tabelog.com ' + p.name + (p.city ? ' ' + p.city : ''));
 const placeUrl = p => p.mapsUrl || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(placeQuery(p));
+
+/* ---- « À proximité » : recherche Google Maps autour d'une étape ou d'une réservation (v32).
+   C'est un lien : rien n'est enregistré dans les données. Centre = position de l'étape, pas celle du téléphone.
+   Android : intent officiel geo:lat,lng?q=… (ouvre l'appli Google Maps).
+   Ailleurs : https://www.google.com/maps/search/<terme>/@lat,lng,16z (format non documenté par Google,
+   celui de ses propres liens ; l'appli s'ouvre si le système redirige google.com/maps vers elle).
+   Sans position précise : recherche « <terme> near <adresse> » (addressJa d'abord). ---- */
+const NEAR_CHOICES = [
+  { label: 'Konbini', ja: 'コンビニ', other: 'convenience store' },
+  { label: 'Restaurant', ja: 'レストラン', other: 'restaurant' },
+  { label: 'Café', ja: 'カフェ', other: 'café' },
+  { label: 'Pharmacie', ja: '薬局', other: 'pharmacy' },
+  { label: 'Distributeur (ATM)', ja: 'ATM', other: 'ATM' },
+];
+let NEAR_OPEN = null; // fiche dont le choix « À proximité » est ouvert (survit au rafraîchissement de la fiche)
+const JA_RE = /[\u3040-\u30ff\u3400-\u9fff]/;
+function nearAnchor(p, b){
+  const has = x => !!x && num(x.lat) != null && num(x.lng) != null;
+  const pick = k => (p && p[k]) || (b && b[k]) || '';
+  const address = pick('addressJa') || pick('address');
+  const ll = x => ({ lat: x.lat, lng: x.lng });
+  let a = null;
+  if (has(p) && p.coordSource !== 'estime') a = { coords: ll(p) };
+  else if (address) a = { address };
+  else if (has(p)) a = { coords: ll(p), est: true };
+  else if (has(b)) a = { coords: ll(b), est: true };
+  if (!a) return null;
+  a.ja = a.coords ? (a.coords.lat >= 20 && a.coords.lat <= 46 && a.coords.lng >= 122 && a.coords.lng <= 154) : JA_RE.test(address);
+  return a;
+}
+function nearUrl(a, term){
+  if (a.coords){
+    const ll = a.coords.lat.toFixed(6) + ',' + a.coords.lng.toFixed(6);
+    if (/Android/i.test(navigator.userAgent)) return 'geo:' + ll + '?z=16&q=' + encodeURIComponent(term);
+    return 'https://www.google.com/maps/search/' + encodeURIComponent(term) + '/@' + ll + ',16z';
+  }
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(term + ' near ' + a.address);
+}
+function nearLinkAttrs(u){ return u.startsWith('geo:') ? { href: u } : { href: u, target: '_blank', rel: 'noopener' }; }
+function nearBox(key, p, b){
+  const a = nearAnchor(p, b); if (!a) return null;
+  let inp;
+  const go = () => { const t = (inp.value || '').trim(); if (!t) { inp.focus(); return; } const u = nearUrl(a, t); if (u.startsWith('geo:')) location.href = u; else window.open(u, '_blank', 'noopener'); };
+  return h('details', { class: 'near', open: NEAR_OPEN === key, ontoggle: e => { NEAR_OPEN = e.currentTarget.open ? key : (NEAR_OPEN === key ? null : NEAR_OPEN); } },
+    h('summary', { class: 'btn' }, '🔎 À proximité'),
+    h('div', { class: 'near-box' },
+      h('div', { class: 'muted small' }, a.coords ? 'Autour de l’étape' + (a.est ? ' (position estimée)' : '') + ', dans Google Maps' : 'Autour de l’adresse (pas de position précise), dans Google Maps'),
+      h('div', { class: 'row' }, NEAR_CHOICES.map(c => h('a', Object.assign({ class: 'btn' }, nearLinkAttrs(nearUrl(a, a.ja ? c.ja : c.other))), c.label))),
+      h('form', { class: 'row', style: 'flex-wrap:nowrap', onsubmit: e => { e.preventDefault(); go(); } },
+        inp = h('input', { type: 'search', enterkeyhint: 'search', style: 'flex:1;min-width:0', placeholder: a.ja ? 'Autre (ex. 100円ショップ, ラーメン)' : 'Autre recherche', 'aria-label': 'Autre recherche à proximité' }),
+        h('button', { class: 'btn', type: 'submit' }, 'Chercher'))));
+}
 function legUrl(from, to, mode){
   let u = 'https://www.google.com/maps/dir/?api=1&travelmode=' + mode + '&destination=' + encodeURIComponent(placeQuery(to));
   if (from && from.status !== 'visited') u += '&origin=' + encodeURIComponent(placeQuery(from));
@@ -1745,7 +1797,8 @@ function openPlace(id){
           addrButton(addrInfo(p, linked[0])),
           p.status !== 'suggested' ? YM.button({ placeId: id }) : null,
           p.kind === 'resto' || p.kind === 'cafe' || p.tabelogUrl ? h('a', { class: 'btn', href: tabelogUrl(p), target: '_blank', rel: 'noopener' }, 'Tabelog' + (p.tabelogScore ? ' · ' + p.tabelogScore : '')) : null,
-          num(p.lat) != null && M.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { close(); if (S.view !== 'jour'){ S.view = 'jour'; renderAll(); } M.eng && M.eng.fly(p, 16); M.el.scrollIntoView({ block: 'center' }); } }, 'Voir sur la carte') : null)),
+          num(p.lat) != null && M.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { close(); if (S.view !== 'jour'){ S.view = 'jour'; renderAll(); } M.eng && M.eng.fly(p, 16); M.el.scrollIntoView({ block: 'center' }); } }, 'Voir sur la carte') : null),
+        safe(() => nearBox('place:' + id, p, linked[0]), 'proximite')),
       PR && p.status !== 'suggested' ? safe(() => PR.section({ placeId: id }), 'pratique') : null,
       h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Photos'),
         photos.length ? thumbs(photos) : h('span', { class: 'muted' }, 'Pas encore de photo.'),
@@ -2128,6 +2181,7 @@ function openBooking(id){
           !b.cancelled && (b.kind !== 'transport' || b.yamato) ? YM.button({ bookingId: id }) : null,
           b.gmailUrl ? h('a', { class: 'btn', href: b.gmailUrl, target: '_blank', rel: 'noopener' }, 'Ouvrir le mail') : null,
           place ? h('button', { class: 'btn', type: 'button', onclick: () => openPlace(place.id) }, 'Voir le lieu') : null),
+        safe(() => nearBox('booking:' + id, place, b), 'proximite'),
         b.gmailUrl ? h('div', { class: 'muted small' }, 'Le mail ne s’ouvre que dans la boîte Gmail qui l’a reçu. Pour que vous l’ayez tous les deux, joins le billet ci-dessous.') : null),
       PR ? safe(() => PR.section({ bookingId: id }), 'pratique') : null,
       bookingFollow(b),
