@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v33 · contrat v8 — 20/12/2026
+- Fiche d'une étape (et d'un lieu de la bibliothèque) : le menu « Modifier » reste déployé quand la fiche se redessine. Avant, toucher « Supprimer le lieu » repliait le menu et cachait la confirmation.
+- Déplacer à la main une étape qui a une heure (glisser, flèches du clavier, « Monter » ou « Descendre ») : comme les étapes sont rangées par heure (v28), le déplacement ne tenait pas. Tabi ouvre maintenant « Déplacer l'étape » : il indique la plage qui garde la nouvelle place (entre les heures des étapes voisines), propose une heure (milieu de la plage, ou 30 min avant ou après), et on choisit « Confirmer » (l'heure change et l'étape reste à sa place) ou « Annuler » (rien ne change). Une heure hors de la plage demande un second toucher (« Confirmer quand même »), l'étape est alors rangée à son heure.
+- Étape sans heure, ou heure qui colle déjà à la nouvelle place : déplacement direct, sans question. L'heure d'une réservation liée n'est pas modifiée.
+- Rien de nouveau dans les données : contrat inchangé (v8).
+
 ## v32 · contrat v8 — 19/12/2026
 - « 🔎 À proximité » sur la fiche d'une étape et d'une réservation : Konbini, Restaurant, Café, Pharmacie, Distributeur (ATM) ou recherche libre, ouverts dans Google Maps autour de l'étape (pas de la position du téléphone). Au Japon, termes japonais (コンビニ, レストラン, カフェ, 薬局, ATM).
 - Android : intent officiel `geo:lat,lng?z=16&q=…` (appli Google Maps). iPhone et ordinateur : lien `google.com/maps/search/<terme>/@lat,lng,16z`, format non documenté par Google.

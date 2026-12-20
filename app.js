@@ -1148,7 +1148,7 @@ async function onDragEnd(){
   d.row.classList.remove('dragging'); d.row.style.transform = ''; d.rows.forEach(r => r.classList.remove('drop-before')); d.list.classList.remove('drop-end');
   if (d.target === d.from) return;
   const ids = d.rows.map(r => r.dataset.id); const [m] = ids.splice(d.from, 1); ids.splice(d.target, 0, m);
-  await reorderDay(d.list.dataset.day, ids);
+  await moveStep(d.list.dataset.day, ids, d.id);
 }
 async function keyMove(e, p){
   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -1156,7 +1156,67 @@ async function keyMove(e, p){
   const ids = placesOf(p.day).map(x => x.id); const i = ids.indexOf(p.id); const j = i + (e.key === 'ArrowUp' ? -1 : 1);
   if (j < 0 || j >= ids.length) return;
   ids.splice(i, 1); ids.splice(j, 0, p.id);
-  await reorderDay(p.day, ids);
+  await moveStep(p.day, ids, p.id);
+}
+/* ---- v33 : déplacer à la main une étape qui a une heure ----
+   Les étapes avec une heure sont rangées par heure (v28) : un déplacement seul ne tiendrait pas.
+   Si l'heure ne colle plus à la nouvelle place, Tabi demande : annuler, ou confirmer avec une nouvelle heure. */
+const toMin = t => { const [a, b] = String(t).split(':').map(Number); return a * 60 + (b || 0); };
+const fromMin = m => pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+// heures des étapes datées les plus proches, avant et après la nouvelle place
+function timeWindow(ids, id){
+  const i = ids.indexOf(id); let prev = null, next = null;
+  for (let k = i - 1; k >= 0; k--){ const x = live(ids[k]); if (x && x.time){ prev = x.time; break; } }
+  for (let k = i + 1; k < ids.length; k++){ const x = live(ids[k]); if (x && x.time){ next = x.time; break; } }
+  return { prev, next };
+}
+const fitsWindow = (t, w) => (!w.prev || t >= w.prev) && (!w.next || t <= w.next);
+function suggestTime(w, cur){
+  if (w.prev && w.next) return fromMin(Math.min(Math.max(Math.round((toMin(w.prev) + toMin(w.next)) / 10) * 5, toMin(w.prev)), toMin(w.next)));
+  if (w.prev) return fromMin(Math.min(toMin(w.prev) + 30, 23 * 60 + 55));
+  if (w.next) return fromMin(Math.max(toMin(w.next) - 30, 0));
+  return cur;
+}
+async function moveStep(day, ids, id, after){
+  const p = live(id);
+  if (!p || !p.time){ await reorderDay(day, ids); return; }
+  const w = timeWindow(ids, id);
+  if (fitsWindow(p.time, w)){ await reorderDay(day, ids); return; }
+  askMoveTime(p, day, ids, w, after);
+}
+// Monter / Descendre depuis la fiche d'une étape
+function moveInList(list, from, to, after){
+  const ids = list.map(x => x.id); const [m] = ids.splice(from, 1); ids.splice(to, 0, m);
+  return moveStep(list[from].day || null, ids, m, after);
+}
+function askMoveTime(p, day, ids, w, after){
+  let t = suggestTime(w, p.time), armed = false;
+  const linked = bookings().some(b => b.placeId === p.id && !b.cancelled);
+  const span = w.prev && w.next ? 'entre ' + w.prev + ' et ' + w.next : w.prev ? 'après ' + w.prev : 'avant ' + w.next;
+  openSheet(close => {
+    const warn = h('div', { class: 'banner warn small', role: 'status', style: 'display:none' });
+    const ok = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+      if (!/^\d{2}:\d{2}$/.test(t || '')){ warn.textContent = 'Choisis une heure.'; warn.style.display = ''; return; }
+      if (!fitsWindow(t, w) && !armed){ armed = true; ok.textContent = 'Confirmer quand même';
+        warn.textContent = 'À ' + t + ', l’étape sera rangée à son heure, pas à la place choisie (' + span + ').'; warn.style.display = ''; return; }
+      close(true);
+      await save({ id: p.id, time: t });
+      await reorderDay(day, ids);
+      toast('Déplacé · ' + p.name + ' à ' + t);
+      if (after) after();
+    } }, 'Confirmer');
+    const inp = h('input', { type: 'time', id: 'mv-time', value: t, oninput: e => { t = e.target.value; armed = false; ok.textContent = 'Confirmer'; warn.style.display = 'none'; } });
+    return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Déplacer ' + p.name },
+      sheetHead('Déplacer l’étape', close),
+      h('div', { class: 'sec' },
+        h('div', null, 'Les étapes sont rangées par heure. Pour que « ', h('b', null, p.name), ' » (', h('span', { class: 'mono' }, p.time), ') reste à cette place, change son heure : ', span, '.'),
+        h('label', { class: 'f' }, 'Nouvelle heure', inp),
+        linked ? h('div', { class: 'muted small' }, 'Étape liée à une réservation : l’heure de la réservation ne change pas.') : null,
+        warn,
+        h('div', { class: 'row' }, ok,
+          h('button', { class: 'btn', type: 'button', onclick: () => { close(true); if (after) after(); } }, 'Annuler'))),
+      h('div', { style: 'height:8px' }));
+  }, true);
 }
 async function reorderDay(day, ids){
   for (let k = 0; k < ids.length; k++){ const p = S.items.get(ids[k]); if (p && p.order !== k + 1) await save({ id: p.id, order: k + 1 }); }
@@ -1774,8 +1834,9 @@ function openIdentify(id){
       h('div', { style: 'height:8px' }));
   });
 }
-function openPlace(id){
-  let confirmDel = false;
+function openPlace(id, opts){
+  // v33 : le menu « Modifier » reste ouvert quand la fiche se redessine (confirmation de suppression, synchro)
+  let confirmDel = false, editOpen = !!(opts && opts.edit);
   openSheet(close => {
     const p = live(id); if (!p) return null;
     const notes = notesOf('placeId', id), photos = mediaOf('placeId', id, 'photo'), linked = bookings().filter(b => b.placeId === id);
@@ -1807,7 +1868,7 @@ function openPlace(id){
         notes.map(noteEl), noteForm({ placeId: id, day: p.day || null })),
       linked.length ? h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Réservations liées'), linked.map(b => h('button', { class: 'doc', type: 'button', onclick: () => openBooking(b.id) }, h('span', null, b.title + (b.time ? ' · ' + b.time : ''))))) : null,
       p.status !== 'suggested' ? L.placeSection(p, close) : null,
-      h('details', { class: 'sec' }, h('summary', { class: 'eyebrow', style: 'cursor:pointer;padding-block:4px' }, 'Modifier'),
+      h('details', { class: 'sec', open: editOpen ? true : null, ontoggle: e => { editOpen = e.currentTarget.open; } }, h('summary', { class: 'eyebrow', style: 'cursor:pointer;padding-block:4px' }, 'Modifier'),
         (() => { const f = h('form', { class: 'form', style: 'padding:0', onsubmit: async e => {
           e.preventDefault(); const fd = new FormData(f); const link = String(fd.get('link') || '').trim(); const c = parseCoords(link);
           const upd = { id, name: String(fd.get('name')).trim() || p.name, kind: fd.get('kind'), time: fd.get('time') || null, city: String(fd.get('city') || '').trim() || null, address: String(fd.get('address') || '').trim() || null, note: String(fd.get('note') || '').trim() || null,
@@ -1841,8 +1902,8 @@ function openPlace(id){
           h('div', { class: 'muted small' }, num(p.lat) != null ? `Position ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} · source : ${({ lien: 'lien Google Maps', saisie: 'saisie', carte: 'placé sur la carte', osm: 'OpenStreetMap', estime: 'estimation' })[p.coordSource] || '?'}` : 'Pas de position.'),
           h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer'),
             h('button', { class: 'btn', type: 'button', onclick: () => startPlacing('Touche la carte pour repositionner « ' + p.name + ' »', c => save({ id, lat: c.lat, lng: c.lng, coordSource: 'carte' }, 'Position enregistrée')) }, 'Placer sur la carte'),
-            pos > 0 ? h('button', { class: 'btn', type: 'button', onclick: () => swapOrder(list[pos - 1], p) }, 'Monter') : null,
-            pos >= 0 && pos < list.length - 1 ? h('button', { class: 'btn', type: 'button', onclick: () => swapOrder(p, list[pos + 1]) }, 'Descendre') : null),
+            pos > 0 ? h('button', { class: 'btn', type: 'button', onclick: () => moveInList(list, pos, pos - 1, () => openPlace(id, { edit: true })) }, 'Monter') : null,
+            pos >= 0 && pos < list.length - 1 ? h('button', { class: 'btn', type: 'button', onclick: () => moveInList(list, pos, pos + 1, () => openPlace(id, { edit: true })) }, 'Descendre') : null),
           h('div', { class: 'row', style: 'margin-top:6px' },
             confirmDel ? [h('span', { class: 'muted' }, 'Supprimer ce lieu ?'),
               h('button', { class: 'btn danger', type: 'button', onclick: async () => { close(); for (const b of linked) await save({ id: b.id, placeId: null }); await removeItem(id); toast('Lieu supprimé'); } }, 'Confirmer'),

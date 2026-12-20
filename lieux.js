@@ -386,7 +386,7 @@ export function installLieux(X){
     const r = typeof input === 'string' && !input.startsWith('TB-') ? null : resolve(typeof input === 'string' ? input : input);
     const code = r ? r.lieu.id : input;
     if (!live(code)){ toast('Lieu introuvable dans ce carnet.'); return; }
-    let confirmDel = false, mergeOpen = false, editV = r && r.visite ? r.visite.id : focusVid || null;
+    let confirmDel = false, mergeOpen = false, editOpen = false, editV = r && r.visite ? r.visite.id : focusVid || null;
     openSheet(close => {
       const l = live(code); if (!l || l.mergedInto) return null;
       const vs = visitesOf(code); const ph = photosOf(code); const ref = refPhoto(l); const vd = verdictOf(l);
@@ -435,7 +435,7 @@ export function installLieux(X){
           candidates.map(({ l: o, d }) => h('div', { class: 'frow' }, h('span', { class: 'grow' }, o.name, h('span', { class: 'muted small' }, ' · ' + fmtDist(d) + ' · ' + o.id)),
             h('button', { class: 'btn small', type: 'button', onclick: async () => { await merge(o.id, code); S.sheet.render(); } }, 'Absorber ici'))),
           h('div', { class: 'muted small' }, 'Les visites, photos et étapes du lieu absorbé passent ici ; son code reste lisible par le scanner.'))) : null,
-        h('details', { class: 'sec' }, h('summary', { class: 'eyebrow', style: 'cursor:pointer;padding-block:4px' }, 'Modifier le lieu'), editForm(l),
+        h('details', { class: 'sec', open: editOpen ? true : null, ontoggle: e => { editOpen = e.target.open; } }, h('summary', { class: 'eyebrow', style: 'cursor:pointer;padding-block:4px' }, 'Modifier le lieu'), editForm(l),
           h('div', { class: 'row', style: 'margin-top:8px' }, confirmDel ? [h('span', { class: 'muted' }, 'Supprimer ce lieu et ses visites ?'),
             h('button', { class: 'btn danger', type: 'button', onclick: async () => { close(); for (const v of vs) await save({ id: v.id, deleted: true }); for (const p of steps) await save({ id: p.id, lieuId: null }); await save({ id: code, deleted: true }, 'Lieu supprimé'); } }, 'Confirmer'),
             h('button', { class: 'btn', type: 'button', onclick: () => { confirmDel = false; S.sheet.render(); } }, 'Annuler')]
