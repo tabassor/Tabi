@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v34 · contrat v8 — 22/12/2026
+- Suggestions : toucher le repère d'une suggestion sur la carte du jour ouvre directement sa fiche (avant, Tabi basculait sur la liste « Demander à Claude » sans dire laquelle c'était).
+- La fiche d'une suggestion affiche en tête « Suggestion de … pour le … » avec les boutons de décision : « Ajouter au … », « Garder en idée », « Ignorer » (ou « Retirer ma suggestion »).
+- Dans la liste des suggestions, le nom et le bouton « Voir la fiche » ouvrent la fiche détaillée (photos, notes, adresse japonaise, Google Maps, À proximité).
+- Rien de nouveau dans les données : contrat inchangé (v8).
+
 ## v33 · contrat v8 — 20/12/2026
 - Fiche d'une étape (et d'un lieu de la bibliothèque) : le menu « Modifier » reste déployé quand la fiche se redessine. Avant, toucher « Supprimer le lieu » repliait le menu et cachait la confirmation.
 - Déplacer à la main une étape qui a une heure (glisser, flèches du clavier, « Monter » ou « Descendre ») : comme les étapes sont rangées par heure (v28), le déplacement ne tenait pas. Tabi ouvre maintenant « Déplacer l'étape » : il indique la plage qui garde la nouvelle place (entre les heures des étapes voisines), propose une heure (milieu de la plage, ou 30 min avant ou après), et on choisit « Confirmer » (l'heure change et l'étape reste à sa place) ou « Annuler » (rien ne change). Une heure hors de la plage demande un second toucher (« Confirmer quand même »), l'étape est alors rangée à son heure.
