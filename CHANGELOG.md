@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v35 · contrat v8 — 22/12/2026
+- Suggestions : « Ajouter au … » ne propose plus que le jour de la suggestion. Avant, une suggestion sans date (et le bouton de la liste) prenait le jour affiché dans Journée : la date proposée changeait quand on changeait de jour (une idée de Tokyo pouvait être proposée pour un jour à la montagne).
+- Pour un autre jour, ou pour une suggestion sans date : liste « Ajouter à un autre jour… » (ou « Ajouter à un jour… ») avec les jours du voyage.
+- La liste des suggestions et la fiche indiquent « sans date » quand la suggestion n'a pas de jour.
+- Rien de nouveau dans les données : contrat inchangé (v8).
+
 ## v34 · contrat v8 — 22/12/2026
 - Suggestions : toucher le repère d'une suggestion sur la carte du jour ouvre directement sa fiche (avant, Tabi basculait sur la liste « Demander à Claude » sans dire laquelle c'était).
 - La fiche d'une suggestion affiche en tête « Suggestion de … pour le … » avec les boutons de décision : « Ajouter au … », « Garder en idée », « Ignorer » (ou « Retirer ma suggestion »).

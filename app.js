@@ -1844,7 +1844,7 @@ function openPlace(id, opts){
     return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.name },
       sheetHead(p.name, close),
       p.status === 'suggested' ? h('div', { class: 'sec sugg' },
-        h('div', { class: 'eyebrow' }, mySugg(p) ? 'Ta suggestion · en attente' : 'Suggestion de ' + suggBy(p) + (p.day ? ' pour le ' + fmtDay(p.day) : '')),
+        h('div', { class: 'eyebrow' }, (mySugg(p) ? 'Ta suggestion · en attente' : 'Suggestion de ' + suggBy(p)) + (p.day ? ' · pour le ' + fmtDay(p.day) : ' · sans date')),
         suggActions(p, currentDay(), close)) : null,
       h('div', { class: 'sec' },
         h('div', { class: 'row' }, kindChip(p.kind), h('span', { class: 'chip' }, p.day ? fmtDay(p.day) : 'Idée'), FR.stateChip(p), p.private ? h('span', { class: 'chip' }, 'Privé') : null,
@@ -2379,16 +2379,21 @@ function askClaude(question){
   window.open(url, '_blank', 'noopener');
   toast('Question copiée et ouverte dans Claude');
 }
-// v34 : boutons de décision d'une suggestion, communs à la liste des suggestions et à la fiche du lieu
+// v34 : boutons de décision d'une suggestion, communs à la liste des suggestions et à la fiche du lieu.
+// v35 : « Ajouter au … » ne propose que le jour de la suggestion, jamais le jour affiché dans Journée ;
+// un autre jour (ou un jour pour une suggestion sans date) se choisit dans la liste « Ajouter à un autre jour… ».
 function suggActions(p, day, after){
   const go = async (upd, msg) => { await save(upd, msg); if (after) after(); };
-  const d = p.day || day;
-  return mySugg(p)
-    ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => go({ id: p.id, deleted: true }, 'Suggestion retirée') }, 'Retirer ma suggestion'))
-    : h('div', { class: 'row' },
-      d ? h('button', { class: 'btn primary', type: 'button', onclick: () => go({ id: p.id, status: 'planned', day: d, order: nextOrder(d, p.time, p.id), addedDuring: duringTrip(d), decidedBy: meName() }, 'Ajouté au ' + fmtDay(d)) }, 'Ajouter au ' + fmtDay(d)) : null,
-      h('button', { class: 'btn', type: 'button', onclick: () => go({ id: p.id, status: 'planned', day: null, order: null, decidedBy: meName() }, 'Gardé en idée') }, 'Garder en idée'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => go({ id: p.id, deleted: true, decidedBy: meName() }, 'Suggestion ignorée') }, 'Ignorer'));
+  const addTo = d => go({ id: p.id, status: 'planned', day: d, order: nextOrder(d, p.time, p.id), addedDuring: duringTrip(d), decidedBy: meName() }, 'Ajouté au ' + fmtDay(d));
+  if (mySugg(p)) return h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => go({ id: p.id, deleted: true }, 'Suggestion retirée') }, 'Retirer ma suggestion'));
+  const others = tripDays().filter(d => d !== p.day);
+  return h('div', { class: 'row' },
+    p.day ? h('button', { class: 'btn primary', type: 'button', onclick: () => addTo(p.day) }, 'Ajouter au ' + fmtDay(p.day)) : null,
+    others.length ? h('select', { class: 'btn', 'aria-label': p.day ? 'Ajouter à un autre jour' : 'Ajouter à un jour', onchange: e => { const d = e.target.value; if (d) addTo(d); } },
+      h('option', { value: '', selected: true }, p.day ? 'Ajouter à un autre jour…' : 'Ajouter à un jour…'),
+      others.map(d => h('option', { value: d }, fmtDay(d)))) : null,
+    h('button', { class: 'btn', type: 'button', onclick: () => go({ id: p.id, status: 'planned', day: null, order: null, decidedBy: meName() }, 'Gardé en idée') }, 'Garder en idée'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => go({ id: p.id, deleted: true, decidedBy: meName() }, 'Suggestion ignorée') }, 'Ignorer'));
 }
 function viewClaude(){
   const sugg = all('place').filter(p => p.status === 'suggested').sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
@@ -2406,7 +2411,7 @@ function viewClaude(){
     sugg.length ? h('div', { class: 'stops panel' }, [...sugg.filter(p => !mySugg(p)), ...sugg.filter(mySugg)].map(p => h('div', { class: 'sec sugg' + (mySugg(p) ? ' mine' : ''), style: 'margin:8px;padding:10px 12px' },
       h('div', { class: 'spread' }, h('button', { class: 'linkish', type: 'button', onclick: () => openPlace(p.id), title: 'Ouvrir la fiche' }, h('strong', null, p.name)), kindChip(p.kind)),
       h('div', { class: 'small' }, h('span', { class: 'chip' + (p.suggestedBy ? ' solid' : '') }, mySugg(p) ? 'Ta suggestion · en attente' : 'De ' + suggBy(p)),
-        p.city || p.day ? h('span', { class: 'muted' }, ' ' + [p.city, p.day ? 'pour le ' + fmtDay(p.day) : null].filter(Boolean).join(' · ')) : null),
+        h('span', { class: 'muted' }, ' ' + [p.city, p.day ? 'pour le ' + fmtDay(p.day) : 'sans date'].filter(Boolean).join(' · '))),
       p.note ? h('div', { class: 'muted', style: 'font-size:13.5px' }, p.note) : null,
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => openPlace(p.id) }, 'Voir la fiche')),
       suggActions(p, day)))) :
