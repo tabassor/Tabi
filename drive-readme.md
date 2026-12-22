@@ -56,7 +56,7 @@ Une `booking` de `kind: "bagages"` peut porter un objet facultatif `yamato`, éc
   "slot": "none",                     // none (指定無し), am (午前中), 14-16, 16-18, 18-20, 19-21
   "item": "衣類（スーツケース）",       // 品名, précis
   "pieces": 2,                        // nombre de bagages (un bordereau par bagage)
-  "from": { "srcId": "…", "name": "…", "phone": "…", "postcode": "162-0801", "address": "…" },
+  "from": { "srcId": "…", "name": "…", "phone": "…", "postcode": "100-0001", "address": "…" },
   "to":   { "mode": "adresse" | "centre", "srcId": "…", "name": "…", "phone": "…", "postcode": "…", "address": "…",
             "centerCode": "123456", "centerName": "…センター" }
 }
@@ -94,10 +94,10 @@ Claude écrit ces champs en déposant une nouvelle version complète de l'étape
 Tabi affiche pour chaque étape l'heure à laquelle partir pour être à l'heure à la suivante, avec le trajet le plus rapide entre la marche et les transports en commun, jamais le taxi. L'appli fait ce calcul seule (NAVITIME, durées moyennes). Claude peut déposer des horaires plus précis, qui passent avant :
 
 ```json
-{ "id": "dep-<from>-<to>", "type": "depart", "from": "<from>", "to": "<to>", "day": "2026-12-23", "target": "10:00",
-  "a": { "lat": 35.7065, "lng": 139.731 }, "b": { "lat": 35.6535652, "lng": 139.7266696 },
-  "walk": null, "transit": { "min": 54, "dep": "08:53", "arr": "09:47", "lines": "Ligne Yūrakuchō → Ligne Hibiya" },
-  "src": "Google Maps", "at": "2026-12-22T03:30:00Z", "updatedAt": "…", "updatedBy": "Claude", "deleted": false }
+{ "id": "dep-<from>-<to>", "type": "depart", "from": "<from>", "to": "<to>", "day": "2030-01-15", "target": "10:00",
+  "a": { "lat": 35.6812, "lng": 139.7671 }, "b": { "lat": 35.6586, "lng": 139.7454 },
+  "walk": null, "transit": { "min": 25, "dep": "09:28", "arr": "09:53", "lines": "Ligne A → Ligne B" },
+  "src": "Google Maps", "at": "2030-01-10T03:30:00Z", "updatedAt": "…", "updatedBy": "Claude", "deleted": false }
 ```
 
 - `from`, `to` : `id` de l'étape ; `h` + `id` de la réservation pour un hôtel de départ ou d'arrivée ; `b` + `id` pour une réservation sans lieu.
