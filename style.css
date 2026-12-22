@@ -640,3 +640,14 @@ details.near > summary { list-style: none; display: flex; width: max-content; cu
 details.near > summary::-webkit-details-marker { display: none; }
 details.near[open] > summary { opacity: .75; }
 details.near .near-box { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+/* heure de départ (v36) */
+.leg-btn .dep{display:block;color:var(--ink);font-size:14px;padding-top:4px}
+.dep b{font-family:var(--f-mono,ui-monospace,monospace);font-size:17px}
+.dep.wait{color:var(--muted);font-size:12.5px}
+.dep.warn b{color:var(--warn)} .dep.bad b{color:var(--danger)}
+.dep-alert{display:block;font-size:12.5px;font-weight:600;color:var(--warn)}
+.dep.bad .dep-alert{color:var(--danger)}
+.next-dep{display:block;width:100%;text-align:left;border:0;font:inherit;font-size:14.5px;cursor:pointer}
+.next-dep.warn{border:1px solid var(--warn)}
+.next-dep b{font-size:17px}

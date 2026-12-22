@@ -33,7 +33,7 @@ const pendingSugg = () => all('place').filter(p => p.status === 'suggested' && !
 let GD = null; // guide « Premiers pas » (guide.js), installé plus bas
 // Listes de départ (listes.js) et note pratique (pratique.js) : chargées à part, chaque appel est protégé.
 // Si l'un de ces modules manque ou plante, il disparaît de l'écran et l'itinéraire s'affiche normalement.
-let LI = null, PR = null;
+let LI = null, PR = null, DP = null; // DP : heures de départ (depart.js)
 const safe = (f, where) => { try { return f(); } catch (e){ console.warn('Tabi module ' + (where || ''), e); return null; } };
 function toast(msg){ const r = $('#toastRoot'); r.replaceChildren(h('div', { class: 'toast', role: 'status' }, msg)); clearTimeout(toast.t); toast.t = setTimeout(() => r.replaceChildren(), 3400); }
 const pad2 = n => String(n).padStart(2, '0');
@@ -345,6 +345,7 @@ function renderAll(){
   if (S.sheet) S.sheet.render();
   window.scrollTo(0, y);
   if (GD) GD.maybeAuto();
+  if (DP) safe(() => DP.kick(), 'depart');
 }
 
 /* ---- dérivés ---- */
@@ -689,8 +690,8 @@ function updateMap(){
     h('button', { class: 'btn', type: 'button', 'aria-pressed': String(M.showIdeas), onclick: () => { M.showIdeas = !M.showIdeas; LS.set('tabi.ideas', M.showIdeas ? '1' : '0'); M.sig = ''; updateMap(); } }, M.showIdeas ? 'Masquer les idées' : 'Idées')]);
   if (!M.ready || !day) return;
   const E = M.eng; E.clear();
-  const { seq } = daySeq(day);
-  const pts = seq.filter(hasPos);
+  const { seq, route } = daySeq(day);
+  const pts = seq.filter(hasPos), way = route.filter(hasPos);
   const ps = seq.filter(p => !p.anchor);
   const ideas = M.showIdeas ? placesOf(null).filter(hasPos) : [];
   const css = getComputedStyle(document.documentElement); const col = n => css.getPropertyValue(n).trim();
@@ -709,8 +710,8 @@ function updateMap(){
   });
   // tracés de la journée : tracé à pied réel quand il est calculé, sinon ligne droite pointillée
   const lines = [];
-  for (let j = 1; j < pts.length; j++){
-    const a = pts[j - 1], b = pts[j]; const g = legInfo(a, b);
+  for (let j = 1; j < way.length; j++){
+    const a = way[j - 1], b = way[j]; const g = legInfo(a, b);
     const done = (a.anchor || a.status === 'visited') && !b.anchor && b.status === 'visited';
     const walk = g.eff === 'walk' && g.route; const nr = g.eff === 'transit' && navChosen(g);
     if (nr && nr.shapes.length) nr.shapes.forEach(sh => lines.push({ coords: sh.coords, color: sh.color || '#0F7C8F', width: 4 }));
@@ -969,7 +970,7 @@ function updateOverview(){
   const E = M.eng; E.clear();
   const ds = tripDays(); const lines = []; const fit = []; const pins = [];
   ds.forEach((d, i) => {
-    const { A, stops: ps, seq } = daySeq(d); const pts = seq.filter(hasPos); const col = dayColor(i);
+    const { A, stops: ps, route } = daySeq(d); const pts = route.filter(hasPos); const col = dayColor(i);
     for (let j = 1; j < pts.length; j++){
       const a = pts[j - 1], b = pts[j]; const g = legInfo(a, b);
       const nr = g.eff === 'transit' && navChosen(g);
@@ -1013,23 +1014,24 @@ function daySeq(day){
   if (A.start) seq.push(A.start);
   stops.forEach(p => seq.push(p));
   if (A.end && !(A.start && A.end.bookingId === A.start.bookingId && !stops.length)) seq.push(A.end);
-  return { A, ps, stops, seq };
+  // trajets : une étape « pas faite » est sautée, on va directement à la suivante
+  return { A, ps, stops, seq, route: seq.filter(p => p.status !== 'skipped') };
 }
 const dayIdx = day => tripDays().indexOf(day);
 function viewDay(){
   const day = currentDay(); if (!day) return [h('div', { class: 'empty' }, 'Ajoute les dates du voyage pour voir les journées.')];
-  const { A, ps, stops, seq } = daySeq(day);
+  const { A, ps, stops, seq, route } = daySeq(day);
   const bks = bookingsOf(day).filter(b => b.kind !== 'hotel' && !inRoute(b));
   const done = ps.filter(p => p.status === 'visited').length;
   const idx = dayIdx(day); const col = dayColor(idx);
-  const prevOf = p => { const i = seq.indexOf(p); return i > 0 ? seq[i - 1] : null; };
+  const prevOf = p => { const i = route.indexOf(p); return i > 0 ? route[i - 1] : null; };
   const rows = [];
   if (A.start) rows.push(anchorRow(A.start, 'Départ', null, false, col));
   else if (!A.end) rows.push(anchorRow(null, 'Départ', null, true, col));
-  stops.forEach((p, i) => { const f = prevOf(p); rows.push(f ? legRow(f, p) : legStart(p)); rows.push(p.ev ? eventRow(p, i, f) : stopRow(p, i, f)); });
+  stops.forEach((p, i) => { const f = prevOf(p); rows.push(f ? legRow(f, p) : p.status === 'skipped' || route[0] !== p ? null : legStart(p)); rows.push(p.ev ? eventRow(p, i, f) : stopRow(p, i, f)); });
   if (!stops.length) rows.push(h('div', { class: 'empty' }, h('h3', null, 'Rien de prévu ce jour-là'), h('span', null, 'Ajoute un lieu, pioche dans les idées ou demande à Claude.')));
   const endA = seq[seq.length - 1];
-  if (A.end && endA === A.end && seq.length > 1){ const f = seq[seq.length - 2]; rows.push(legRow(f, A.end)); rows.push(anchorRow(A.end, A.start && A.end.bookingId === A.start.bookingId ? 'Retour' : 'Nuit', f, false, col)); }
+  if (A.end && endA === A.end && route.length > 1){ const f = route[route.length - 2]; rows.push(legRow(f, A.end)); rows.push(anchorRow(A.end, A.start && A.end.bookingId === A.start.bookingId ? 'Retour' : 'Nuit', f, false, col)); }
   else if (A.end && !ps.length && !A.start) rows.push(anchorRow(A.end, 'Nuit', null, false, col));
   const list = h('div', { class: 'stops', 'data-day': day, style: '--c:' + col }, rows);
   return [
@@ -1042,6 +1044,7 @@ function viewDay(){
         payOf(day).length ? h('div', { class: 'banner' }, h('b', null, 'À régler sur place : ' + payTotal(payOf(day))), ' · ', payOf(day).map(x => x.p.label || x.b.title).join(', ')) : null,
         isNewYear(day) && stops.some(p => NY_KINDS.has(p.kind) && !p.ev) ? h('div', { class: 'banner warn' }, 'Période du Nouvel An : beaucoup de musées, jardins, boutiques et restaurants ferment ou réduisent leurs horaires entre le 29 décembre et le 3 janvier. Vérifie les lieux marqués « Nouvel An ».') : null,
         bks.length ? h('div', { class: 'panel' }, h('div', { class: 'sec', style: 'padding-bottom:4px' }, h('div', { class: 'eyebrow' }, 'Transports et autres réservations du jour')), ...bks.map(bookingRow)) : null,
+        nextDepart(day),
         h('div', { class: 'panel' }, list),
         L.nearPanel(day),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: hereNow, title: 'Ajoute l’endroit où tu te trouves, avec la date et l’heure' }, '📍 Je suis ici'),
@@ -1228,7 +1231,7 @@ let refreshing = false;
 async function refreshDayLegs(day){
   if (refreshing || !S.online || !day) return; refreshing = true;
   try {
-    const { seq } = daySeq(day);
+    const { route: seq } = daySeq(day);
     for (let i = 1; i < seq.length; i++){
       const a = seq[i - 1], b = seq[i]; if (!hasPos(a) || !hasPos(b)) continue;
       const g = legInfo(a, b);
@@ -1254,13 +1257,15 @@ function legInfo(a, b){
   const estMin = straight != null ? Math.max(1, Math.round(straight * 1.25 / 78)) : null; // ≈ 4,7 km/h et 25 % de détours : estimation grossière, remplacée par le tracé calculé
   const walkMin = route ? Math.max(1, Math.round(route.time / 60)) : estMin;
   const chosen = (L && L.mode) || 'auto';
-  const eff = chosen !== 'auto' ? chosen : (walkMin != null && walkMin <= walkMax() ? 'walk' : 'transit');
-  return { L, a, b, ok, straight, route, walkMin, estimated: !route, chosen, eff, style: (L && L.style) || 'fonctionnel', via };
+  // v36 : en auto, le plus rapide entre marche et transports (depart.js) ; walkMax ne sert plus que tant que ce calcul n'est pas fait
+  const go = ok && DP ? safe(() => DP.info(a, b, { L, route, walkMin, chosen }), 'depart') : null;
+  const eff = chosen !== 'auto' ? chosen : (go && go.mode) || (walkMin != null && walkMin <= walkMax() ? 'walk' : 'transit');
+  return { go, L, a, b, ok, straight, route, walkMin, estimated: !route, chosen, eff, style: (L && L.style) || 'fonctionnel', via };
 }
 function legLabel(g){
   if (!g.ok) return 'Position manquante';
   if (g.eff === 'walk') return `À pied${g.style === 'promenade' ? ' · promenade' : ''} · ${g.estimated ? '≈ ' : ''}${g.walkMin} min · ${fmtDist(g.route ? g.route.length : g.straight * 1.25)}`;
-  if (g.eff === 'transit'){ const t = g.L && g.L.pick; return t && t.min ? 'Transports · ' + t.min + ' min' + (t.lines ? ' · ' + t.lines : '') : 'Transports · ' + fmtDist(g.straight) + ' à vol d’oiseau'; }
+  if (g.eff === 'transit'){ const t = g.go && g.go.mode === 'transit' && g.go.min ? g.go : g.L && g.L.pick; return t && t.min ? 'Transports · ' + t.min + ' min' + (t.lines ? ' · ' + t.lines : '') : 'Transports · ' + fmtDist(g.straight) + ' à vol d’oiseau'; }
   return 'Taxi · ' + fmtDist(g.straight) + ' à vol d’oiseau';
 }
 function legUrlFor(a, b){
@@ -1281,15 +1286,42 @@ function legRow(a, b){
   const g = legInfo(a, b);
   return h('button', { class: 'leg-btn', type: 'button', onclick: () => g.ok ? openLeg(a, b) : toast('Place les deux étapes sur la carte pour calculer le trajet.') },
     h('span'), h('span', { class: 'leg-line m-' + (g.ok ? g.eff : 'none') }, legIcon(g.ok ? g.eff : 'none')),
-    h('span', { class: 'leg-txt' }, legLabel(g), g.chosen === 'auto' && g.ok ? h('span', { class: 'muted' }, ' · auto') : null),
+    h('span', { class: 'leg-txt' }, departLine(g), legLabel(g), g.go && g.go.arr ? ' · arrivée ' + g.go.arr : null, g.chosen === 'auto' && g.ok ? h('span', { class: 'muted' }, ' · auto') : null),
     h('span', { class: 'leg-go', 'aria-hidden': 'true' }, '›'));
+}
+/* ---- heure de départ (depart.js) ---- */
+const durTxt = n => n >= 60 ? Math.floor(n / 60) + ' h' + (n % 60 ? ' ' + pad2(n % 60) : '') : n + ' min';
+function departLine(g){
+  const d = g.go; if (!d) return null;
+  if (d.pending) return h('span', { class: 'dep wait' }, S.online ? 'Heure de départ : calcul en attente…' : 'Heure de départ : calculée au retour du réseau');
+  if (d.none) return h('span', { class: 'dep wait' }, 'Heure de départ inconnue : aucun trajet trouvé');
+  if (d.ride) return h('span', { class: 'dep' }, 'Départ ', h('b', null, d.dep));
+  const late = d.stay != null && d.stay < 0;
+  return h('span', { class: 'dep' + (d.tight ? (late ? ' bad' : ' warn') : '') }, 'Partir à ', h('b', null, (d.approx ? '≈ ' : '') + d.dep),
+    d.tight ? h('span', { class: 'dep-alert' }, late ? 'Intenable : il faudrait partir ' + durTxt(-d.stay) + ' avant l’heure de cette étape' : 'Serré : ' + durTxt(d.stay) + ' sur place') : null);
+}
+function nextDepart(day){
+  const n = DP && safe(() => DP.next(day), 'depart'); if (!n) return null;
+  return h('button', { class: 'banner next-dep' + (n.late ? ' warn' : ''), type: 'button', onclick: () => openLeg(n.a, n.b) },
+    h('span', null, n.late ? 'Départ dépassé : ' : 'Prochain départ : ', h('b', null, (n.d.approx ? '≈ ' : '') + n.d.dep), ' vers ' + n.b.name + (n.b.time ? ' (' + n.b.time + ')' : '')));
+}
+function departSection(g){
+  const d = g.go; if (!d) return null;
+  const SRC = { claude: 'Horaires déposés par Claude (tableaux horaires Google Maps).', navitime: 'NAVITIME : durées moyennes, bus non compris. Vérifie l’horaire exact dans Google Maps avant de partir.', choix: 'Itinéraire que tu as choisi ci-dessous.', marche: '' };
+  const cmp = [d.walkMin ? 'à pied ' + durTxt(d.walkMin) : null, d.transit ? 'transports ' + durTxt(d.transit.min) + ' (départ ' + d.transit.dep + ')' : null].filter(Boolean).join(' · ');
+  return h('div', { class: 'sec' }, departLine(g),
+    d.dep && !d.ride ? h('div', { class: 'small' }, 'Pour être à l’heure à ' + d.target + ', arrivée prévue ' + d.arr + (d.lines ? ' · ' + d.lines : '')) : null,
+    cmp && !d.ride ? h('div', { class: 'muted small' }, 'Comparé : ' + cmp + '. Le taxi n’est jamais compté.') : null,
+    d.walkOnly ? h('div', { class: 'muted small' }, 'Transports non comparés : clé NAVITIME absente.') : null,
+    SRC[d.src] ? h('div', { class: 'muted small' }, SRC[d.src]) : null,
+    d.mode === 'transit' && d.src === 'navitime' && d.transit && d.transit.secs ? h('details', null, h('summary', { class: 'eyebrow', style: 'cursor:pointer;padding-block:4px' }, 'Détail du trajet'), navSteps(d.transit, g.a, g.b, { tr: d.transit.tr })) : null);
 }
 function legStart(p){
   return h('div', { class: 'leg-btn', style: 'cursor:default' }, h('span'), h('span', { class: 'leg-line m-none' }, legIcon('none')),
     h('span', { class: 'leg-txt muted' }, 'Premier lieu du jour · ajoute l’hôtel de la veille pour calculer le trajet d’accès'), h('span'));
 }
 function legFromId(id, day){
-  const { seq } = daySeq(day);
+  const { route: seq } = daySeq(day);
   for (let i = 1; i < seq.length; i++) if (legId(seq[i - 1], seq[i]) === id) return { a: seq[i - 1], b: seq[i] };
   return null;
 }
@@ -1350,10 +1382,10 @@ function openLeg(a, b){
     });
     const gmapBtn = gKey() && navigator.onLine ? h('button', { class: 'btn', type: 'button', onclick: () => openGmap(a, b, g.eff, g.via) }, 'Carte Google') : null;
     const appBtn = h('a', { class: 'btn', href: legUrlFor(a, b), target: '_blank', rel: 'noopener' }, 'Appli Google Maps');
-    const body = [];
+    const body = [safe(() => departSection(g), 'depart')];
     body.push(h('div', { class: 'sec' },
       h('div', { class: 'seg-row', role: 'group', 'aria-label': 'Mode de déplacement' }, modeBtn('auto', 'Auto'), modeBtn('walk', 'À pied'), modeBtn('transit', 'Transports'), modeBtn('taxi', 'Taxi')),
-      g.chosen === 'auto' ? h('div', { class: 'muted small' }, 'Auto : ' + MODES[g.eff].toLowerCase() + ' · ' + (g.estimated ? '≈ ' : '') + g.walkMin + ' min à pied (transports au-delà de ' + walkMax() + ' min)') : null,
+      g.chosen === 'auto' ? h('div', { class: 'muted small' }, 'Auto' + (g.go && g.go.mode ? ' (le plus rapide)' : '') + ' : ' + MODES[g.eff].toLowerCase() + ' · ' + (g.estimated ? '≈ ' : '') + g.walkMin + ' min à pied' + (g.go && g.go.mode ? '' : ' (transports au-delà de ' + walkMax() + ' min, en attendant le calcul)')) : null,
       st.busy ? h('div', { class: 'row muted small' }, h('span', { class: 'spin' }), st.busy) : null,
       st.err ? h('div', { class: 'banner warn' }, st.err) : null));
 
@@ -1608,7 +1640,7 @@ function promenadePrompt(a, b, g){
 }
 async function prepareDayLegs(day){
   if (!S.online){ toast('Connexion requise pour préparer les trajets.'); return; }
-  const { seq } = daySeq(day); let n = 0, fail = 0;
+  const { route: seq } = daySeq(day); let n = 0, fail = 0;
   const pairs = []; for (let i = 1; i < seq.length; i++) if (hasPos(seq[i - 1]) && hasPos(seq[i])) pairs.push([seq[i - 1], seq[i]]);
   if (!pairs.length){ toast('Aucun trajet calculable : place les étapes sur la carte.'); return; }
   toast('Préparation de ' + pairs.length + ' trajet(s)…');
@@ -2456,7 +2488,7 @@ function tripForm(first){
     first ? h('div', null, h('div', { class: 'eyebrow' }, 'Premier voyage'), h('h2', null, 'Ouvrir le carnet')) : null,
     h('label', { class: 'f' }, 'Nom', h('input', { type: 'text', name: 'name', id: 'tf-name', required: true, value: t.name || 'Japon', placeholder: 'Japon, hiver 2026' })),
     h('div', { class: 'grid2' }, h('label', { class: 'f' }, 'Arrivée', h('input', { type: 'date', name: 'start', id: 'tf-start', required: true, value: t.start || '' })), h('label', { class: 'f' }, 'Départ', h('input', { type: 'date', name: 'end', id: 'tf-end', required: true, value: t.end || '' }))),
-    h('label', { class: 'f' }, 'Marche maximale avant de proposer les transports (choix auto)', h('select', { name: 'walkMax', id: 'tf-walk' }, [10, 15, 20, 25, 30, 40].map(m => h('option', { value: m, selected: m === (t.walkMax || 20) ? true : null }, m + ' min')))),
+    h('label', { class: 'f' }, 'Marche maximale quand le trajet le plus rapide n’est pas encore calculé', h('select', { name: 'walkMax', id: 'tf-walk' }, [10, 15, 20, 25, 30, 40].map(m => h('option', { value: m, selected: m === (t.walkMax || 20) ? true : null }, m + ' min')))),
     h('div', null, h('button', { class: 'btn primary', type: 'submit' }, first ? 'Créer le voyage' : 'Enregistrer')));
   return f;
 }
@@ -2543,6 +2575,8 @@ const YM = installYamato({ h, S, all, live, save, toast, uid, meName, fmtDay, to
 // Le guide est chargé à part : s'il manque (mise à jour en cours, réseau), l'appli démarre quand même.
 import('./guide.js').then(m => { GD = m.installGuide({ h, S, LS, openSheet, sheetHead, switchView, openTripSheet, toast, ICONS, trip }); renderAll(); })
   .catch(e => console.warn('Tabi guide', e));
+import('./depart.js').then(m => { DP = m.installDepart({ S, live, bookings, hasPos, pkey, legSig, legInfo, daySeq, tripDays, currentDay, todayIso, addDays, save, setLeg, computeWalk, navKey, navUsage, navQuota, bumpNav, navitimeRoutes, navTranslate, trOf, dist, canNet, schedule }); renderAll(); })
+  .catch(e => console.warn('Tabi départ', e));
 import('./listes.js').then(m => { LI = m.installListes({ h, S, all, live, save, toast, uid, meName, trip, todayIso, fmtDay, fmtTime, isoDay, openSheet, sheetHead, LS, syncNow }); renderAll(); })
   .catch(e => console.warn('Tabi listes', e));
 import('./pratique.js').then(m => { PR = m.installPratique({ h, S, all, live, save, toast, meName, openSheet, sheetHead, addMediaFile, mediaUrl, fmtDay, fmtTime, isoDay }); renderAll(); })

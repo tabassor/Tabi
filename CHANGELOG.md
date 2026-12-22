@@ -2,6 +2,13 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v36 · contrat v9 — 22/12/2026
+- « Partir à HH:MM » entre deux étapes, affiché d'office dans Journée : heure à laquelle quitter une étape pour être à l'heure à la suivante (`depart.js`). Trajet le plus rapide entre la marche et les transports en commun, jamais le taxi ; 5 min d'avance visées, 10 min avant un train ou un bus.
+- Alertes : « Serré » (moins de 20 min sur place) et « Intenable » (il faudrait partir avant l'heure de l'étape). Bandeau « Prochain départ » pour la journée en cours. Détail et comparaison dans la fiche du trajet.
+- Calcul en arrière-plan après synchronisation (NAVITIME par heure d'arrivée, durées moyennes), gardé hors ligne ; recalcul quand une heure, un jour ou une position change.
+- Une étape marquée « pas faite » est sautée : le trajet va directement à la suivante.
+- Contrat v9 (ajout seul) : type `depart` (horaires déposés par Claude, prioritaires), champ `go` des `leg`, règles 9 (géolocalisation) et 10 (trajets) pour Claude. Les données v8 restent lues sans changement.
+
 ## v35 · contrat v8 — 22/12/2026
 - Suggestions : « Ajouter au … » ne propose plus que le jour de la suggestion. Avant, une suggestion sans date (et le bouton de la liste) prenait le jour affiché dans Journée : la date proposée changeait quand on changeait de jour (une idée de Tokyo pouvait être proposée pour un jour à la montagne).
 - Pour un autre jour, ou pour une suggestion sans date : liste « Ajouter à un autre jour… » (ou « Ajouter à un jour… ») avec les jours du voyage.

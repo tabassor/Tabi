@@ -27,7 +27,7 @@ Champs techniques non décrits là-bas (gérés par l'appli uniquement) :
 | `secret` (id `navitime`) | `rapidApiKey` (clé RapidAPI de NAVITIME Route totalnavi), `monthlyQuota` |
 | `usage` (id `navusage`) | `month` (AAAA-MM), `n` : requêtes NAVITIME du mois |
 | `config` (id `config`) | `mapsEmbedKey` : clé Google (Maps Embed API et Maps JavaScript API, restreinte au site Tabi), lue après connexion ; jamais dans le code |
-| `leg` (id `leg_<départ>_<arrivée>`, clé = id du lieu ou `h` + id de la réservation d'hôtel) | `from`, `to`, `mode` (walk, transit, taxi ; absent = auto), `style` (fonctionnel, promenade), `via`, `route`, `near`, `lastMile`, `nav`, `pick`, `pois` |
+| `leg` (id `leg_<départ>_<arrivée>`, clé = id du lieu ou `h` + id de la réservation d'hôtel) | `from`, `to`, `mode` (walk, transit, taxi ; absent = auto), `style` (fonctionnel, promenade), `via`, `route`, `near`, `lastMile`, `nav`, `pick`, `pois`, `go` (heure de départ calculée : `sig`, `day`, `target`, `margin`, `transit`, `at`) |
 | `place` | en plus : `googlePlaceId`, `pin` (point GPS brut de « Je suis ici » : `lat`, `lng`, `acc` en m, `at` ISO), `toIdentify`, `identifiedAt` |
 
 ### Règles de synchronisation
@@ -37,7 +37,7 @@ Champs techniques non décrits là-bas (gérés par l'appli uniquement) :
 - **Même `id`, types différents** : le lieu garde l'id, l'autre élément est renommé `<type>-<id>`.
 - **Billets** : téléchargés sur l'appareil après chaque synchronisation (IndexedDB, clé `c:<id>`), pour être présentés sans réseau.
 
-Le mode auto choisit la marche si le trajet à pied dure au plus `trip.walkMax` minutes (20 par défaut), sinon les transports. Les itinéraires en transports en commun viennent de NAVITIME (API « Route (totalnavi) » via RapidAPI, 500 requêtes par mois), avec une carte Google intégrée (Maps Embed) pour les voir ; les API d'itinéraire de Google ne les fournissent pas pour le Japon. Tracés à pied : Valhalla (FOSSGIS), OSRM en secours ; entrées de métro et lieux : Overpass (OpenStreetMap).
+**Heure de départ (v36, `depart.js`)** : pour chaque étape qui a une heure, Tabi calcule le trajet depuis l'étape précédente et affiche « Partir à HH:MM ». Le mode auto retient, entre la marche et les transports en commun, celui qui permet de partir le plus tard en arrivant 5 min avant (10 min avant un train ou un bus) ; à égalité, la marche ; jamais le taxi. Sources : éléments `depart` déposés par Claude (tableaux horaires de Google Maps), sinon NAVITIME (`goal_time`, durées moyennes et sans les bus dans le forfait RapidAPI), résultat gardé dans `leg.go`. Calcul en arrière-plan après synchronisation (journée affichée, puis jours suivants), 60 requêtes NAVITIME gardées pour les recherches à la main. Une étape « pas faite » est sautée. Tant que ce calcul n'est pas fait, l'ancien choix s'applique : la marche si le trajet à pied dure au plus `trip.walkMax` minutes (20 par défaut), sinon les transports. Les itinéraires en transports en commun viennent de NAVITIME (API « Route (totalnavi) » via RapidAPI, 500 requêtes par mois), avec une carte Google intégrée (Maps Embed) pour les voir ; les API d'itinéraire de Google ne les fournissent pas pour le Japon. Tracés à pied : Valhalla (FOSSGIS), OSRM en secours ; entrées de métro et lieux : Overpass (OpenStreetMap).
 
 ## Fonctions ajoutées (v20)
 

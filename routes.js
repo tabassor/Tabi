@@ -155,8 +155,9 @@ function shapeLines(shapes){
   }
   return out;
 }
-export async function navitimeRoutes(key, a, b, startTime){
-  const q = new URLSearchParams({ start: a.lat + ',' + a.lng, goal: b.lat + ',' + b.lng, start_time: startTime, limit: '3', shape: 'true', shape_color: 'railway_line', datum: 'wgs84' }); // pas de « lang » : le multilingue n'est pas inclus dans le forfait gratuit
+// by = 'goal' : `time` est l'heure d'arrivée souhaitée (goal_time) ; sinon l'heure de départ (start_time).
+export async function navitimeRoutes(key, a, b, time, by){
+  const q = new URLSearchParams({ start: a.lat + ',' + a.lng, goal: b.lat + ',' + b.lng, [by === 'goal' ? 'goal_time' : 'start_time']: time, limit: '3', shape: 'true', shape_color: 'railway_line', datum: 'wgs84' }); // pas de « lang » : le multilingue n'est pas inclus dans le forfait gratuit
   const c = new AbortController(); const t = setTimeout(() => c.abort(), 25000);
   let r;
   try { r = await fetch('https://' + NAV_HOST + '/route_transit?' + q, { headers: { 'x-rapidapi-key': key, 'x-rapidapi-host': NAV_HOST }, signal: c.signal }); }
