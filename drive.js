@@ -18,6 +18,8 @@ function gisReady(){
   });
 }
 
+// Reste moins de 10 min : à renouveler au prochain geste, avant que ça bloque la synchro.
+export const tokenStale = () => !token || Date.now() > tokenExp - 10 * 60e3;
 export function hasToken(){ return !!token && Date.now() < tokenExp - 60000; }
 export function clearToken(){ if (token && window.google) try { google.accounts.oauth2.revoke(token); } catch {} token = null; tokenExp = 0; }
 

@@ -651,3 +651,7 @@ details.near .near-box { display: flex; flex-direction: column; gap: 8px; margin
 .next-dep{display:block;width:100%;text-align:left;border:0;font:inherit;font-size:14.5px;cursor:pointer}
 .next-dep.warn{border:1px solid var(--warn)}
 .next-dep b{font-size:17px}
+
+.sync-ico{font-size:13px;line-height:1;margin-left:1px}
+.sync.busy .sync-ico{animation:sync-spin 1s linear infinite}
+@keyframes sync-spin{to{transform:rotate(360deg)}}

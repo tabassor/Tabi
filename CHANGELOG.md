@@ -2,6 +2,13 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v38 · contrat v9 — 22/12/2026
+- Synchronisation seule dès qu'on modifie quelque chose (environ 1 s après). Corrigé : une coupure réseau d'un instant laissait l'appli « hors ligne » (nouvel essai après 10 s) ; une modification faite pendant une synchro attendait jusqu'à 45 s ; un fichier refusé bloquait tous les envois suivants.
+- Connexion Google (une heure, limite de Google) : renouvelée au premier geste dès qu'il reste moins de 10 min, y compris par un glisser-déposer. Une fenêtre Google peut apparaître un instant.
+- Bouton ↻ en haut : envoie ses modifications et reçoit celles des autres, avec un compte rendu (« 2 modifications reçues », « Tout est à jour »). Réception automatique toutes les 45 s quand l'appli est à l'écran, comme avant.
+- En quittant l'appli, ce qui attend est envoyé tout de suite.
+- Rien de nouveau dans les données : contrat inchangé (v9).
+
 ## v37 · contrat v9 — 22/12/2026
 - Réarranger la journée recalcule tout de suite les trajets touchés, et seulement ceux-là (étapes, heure, jour ou position changés).
 - Corrigé : le calcul était abandonné sans être relancé si une synchronisation était en cours ; il était bloqué quand la connexion Google avait expiré ; une erreur réseau le suspendait 15 min (30 s maintenant).

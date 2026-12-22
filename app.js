@@ -1,7 +1,7 @@
 // Tabi — application principale. Données : un fichier JSON par élément dans le dossier Drive « data »,
 // cache local IndexedDB, envois différés hors ligne. Voir README.md pour le format.
 import { CONFIG } from './config.js';
-import { drive, signIn, hasToken, clearToken } from './drive.js';
+import { drive, signIn, hasToken, tokenStale, clearToken } from './drive.js';
 import { idb } from './store.js';
 import { KIND_ICONS } from './icons.js';
 import { walkRoute, transitNear, poisAlong, shapeCoords, navitimeRoutes, translateNames, translateGate, googleAutocomplete, googlePlace, kindFromGoogle, googleNearby, osmNearby, kindFromOsmTags } from './routes.js';
@@ -93,7 +93,7 @@ async function save(patch, msg){
   const it = { ...prev, ...patch, updatedAt: new Date().toISOString(), updatedBy: meName(), _pending: true };
   S.items.set(it.id, it); await idb.put('items', it.id, it);
   await idb.put('outbox', it.id, { kind: 'put', id: it.id, ts: Date.now() + Math.random() });
-  await countPending(); if (msg) toast(msg); schedule(); kick();
+  await countPending(); if (msg) toast(msg); schedule(); kick(); renew();
   return it;
 }
 async function removeItem(id){
@@ -102,7 +102,7 @@ async function removeItem(id){
   await idb.put('outbox', id, { kind: 'del', id, fileId: it._fileId || null, ts: Date.now() });
   if (it.type === 'media' && it._localBlob){ await idb.del('blobs', id); await idb.del('outbox', 'u:' + id); }
   if (it.type === 'media') await idb.del('blobs', 'c:' + id);
-  await countPending(); schedule(); kick();
+  await countPending(); schedule(); kick(); renew();
 }
 function clean(it){ const o = {}; for (const [k, v] of Object.entries(it)) if (!k.startsWith('_')) o[k] = v; return o; }
 
@@ -126,11 +126,11 @@ async function ensureFolders(){
 }
 let flushing = false;
 async function flush(){
-  if (flushing) return; flushing = true;
+  if (flushing) return; flushing = true; let bad = null;
   try {
     const ops = (await idb.all('outbox')).map(([key, v]) => ({ key, ...v }))
       .sort((a, b) => (a.key.startsWith('u:') ? 0 : 1) - (b.key.startsWith('u:') ? 0 : 1) || a.ts - b.ts);
-    for (const op of ops){
+    for (const op of ops) try {
       if (op.kind === 'upload'){
         const rec = await idb.get('blobs', op.id); const it = S.items.get(op.id);
         if (!rec || !it){ await idb.del('outbox', op.key); continue; }
@@ -144,7 +144,7 @@ async function flush(){
         const it = S.items.get(op.id);
         if (!it){ await idb.del('outbox', op.key); continue; }
         const body = clean(it);
-        const r = it._fileId ? await drive.updateJson(it._fileId, body) : await drive.createJson(S.folders.data, `${it.type}_${it.id}.json`, body);
+        const r = it._fileId ? await drive.updateJson(it._fileId, body).catch(e => { if (e.status !== 404) throw e; return drive.createJson(S.folders.data, `${it.type}_${it.id}.json`, body); }) : await drive.createJson(S.folders.data, `${it.type}_${it.id}.json`, body);
         const cur = S.items.get(op.id); const latest = await idb.get('outbox', op.key);
         const same = latest && latest.ts === op.ts;
         if (!cur){ if (!latest || latest.kind === 'del') await drive.trash(r.id).catch(() => {}); if (latest && latest.kind === 'del') await idb.del('outbox', op.key); continue; }
@@ -155,8 +155,12 @@ async function flush(){
         if (op.fileId) await drive.trash(op.fileId).catch(e => { if (e.status !== 404) throw e; });
         await idb.del('outbox', op.key);
       }
+    } catch (e){
+      if (e.code === 'auth' || e.code === 'network' || e.code === 'server') throw e;
+      bad = e; console.warn('Tabi: envoi refusé', op.key, e); // un élément refusé ne bloque pas les autres
     }
   } finally { flushing = false; await countPending(); }
+  return bad;
 }
 const shadow = new Map(); // fichiers Drive écartés (doublon plus ancien d'un élément) → version lue
 async function pull(){
@@ -170,7 +174,7 @@ async function pull(){
     const loc = byFile.get(f.id);
     if (loc ? loc._version !== String(f.version) : shadow.get(f.id) !== String(f.version)) todo.push(f);
   }
-  let changed = todo.length > 0;
+  let changed = todo.length > 0; S.received = todo.length;
   const renamed = new Set();
   // Deux fichiers de types différents portant le même id (ex. un lieu et sa réservation) s'écraseraient
   // l'un l'autre à chaque synchronisation : le lieu garde l'id, l'autre élément est renommé « <type>-<id> ».
@@ -236,26 +240,41 @@ async function cacheTickets(){
     try { const blob = await drive.blob(m.fileId); await idb.put('blobs', 'c:' + m.id, { blob, mime: m.mime, cached: true }); } catch (e){ if (e.code === 'auth' || e.code === 'network') throw e; }
   });
 }
-let syncing = false;
+let syncing = false, syncAgain = false, retryT = null;
+// Synchronisation : après chaque modification (kick), toutes les 45 s à l'écran pour recevoir celles des autres, et au bouton.
 async function syncNow(){
-  if (syncing) return;
+  if (syncing){ syncAgain = true; return; } // modification faite pendant une synchro : on repart juste après
+  if (navigator.onLine) S.online = true;    // une coupure passagère ne laisse pas l'appli « hors ligne »
   if (!canNet()){ renderSync(); return; }
   syncing = true; S.sync = 'busy'; S.syncErr = null; renderSync();
   try {
     await ensureFolders();
-    await flush();
+    const bad = await flush();
     const changed = await pull();
     S.sync = 'ok'; S.lastSync = new Date().toISOString(); await idb.put('meta', 'lastSync', S.lastSync);
     if (changed) schedule();
+    if (bad){ S.sync = 'error'; S.syncErr = 'Une modification n’a pas pu être envoyée : ' + (bad.message || bad.code); }
     syncReadme(); cacheTickets().catch(() => {});
   } catch (e){
     S.sync = 'error'; S.syncErr = e.code === 'noaccess' ? e.message : e.code === 'auth' ? null : e.code === 'network' ? 'Réseau indisponible.' : ('Synchronisation interrompue : ' + (e.message || e.code));
     if (e.code === 'network') S.online = false;
+    if (e.code === 'network' || e.code === 'server'){ clearTimeout(retryT); retryT = setTimeout(syncNow, 10000); }
     console.warn('Tabi sync', e);
-  } finally { syncing = false; renderSync(); }
+  } finally {
+    syncing = false; renderSync();
+    if (syncAgain){ syncAgain = false; if (S.sync === 'ok') kick(300); }
+  }
+}
+// Bouton de synchronisation : envoie ce qui attend et va chercher les modifications des autres, avec un compte rendu.
+async function syncManual(){
+  if (!navigator.onLine){ toast('Hors ligne : tes modifications partiront au retour du réseau.'); return; }
+  if (!S.account || !hasToken()){ await connect(!!S.account); if (!hasToken()) return; }
+  else { while (syncing) await new Promise(r => setTimeout(r, 200)); await syncNow(); }
+  const n = S.received || 0;
+  toast(S.sync === 'ok' ? (n ? n + (n > 1 ? ' modifications reçues' : ' modification reçue') : 'Tout est à jour') : S.syncErr || 'Synchronisation impossible pour le moment.');
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, CONFIG.syncEveryMs);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(300); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(300); else if (S.pendingCount) syncNow(); }); // en quittant l'appli : envoi immédiat
 window.addEventListener('online', () => { S.online = true; kick(300); renderSync(); });
 window.addEventListener('offline', () => { S.online = false; renderSync(); });
 
@@ -277,19 +296,28 @@ async function connect(silent){
   }
 }
 // Le jeton Google dure une heure ; le premier toucher qui suit son expiration le renouvelle (le navigateur exige un geste).
-document.addEventListener('click', () => { if (S.account && CONFIG.clientId && S.online && !hasToken()) connect(true); }, true);
+// v38 : renouvelé un peu avant l'expiration, et aussi par une modification sans clic (glisser-déposer).
+let renewT = 0;
+function renew(){
+  if (!S.account || !CONFIG.clientId || !navigator.onLine || !tokenStale() || Date.now() < renewT) return;
+  if (navigator.userActivation && !navigator.userActivation.isActive) return; // sans geste, le navigateur bloquerait la fenêtre Google
+  renewT = Date.now() + 60e3; // refusé ou fermé : pas de nouvelle fenêtre avant une minute (le bouton, lui, marche toujours)
+  connect(true);
+}
+document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#sync'))) renew(); }, true);
 
 function renderSync(){
   const b = $('#sync'); let cls = '', label = '';
   if (!CONFIG.clientId){ cls = 'warn'; label = 'Config'; }
   else if (!S.account){ cls = 'need'; label = 'Se connecter'; }
   else if (!S.online){ cls = 'off'; label = 'Hors ligne' + (S.pendingCount ? ' · ' + S.pendingCount : ''); }
-  else if (!hasToken()){ cls = 'need'; label = 'Synchroniser'; }
+  else if (!hasToken()){ cls = 'need'; label = 'Synchroniser' + (S.pendingCount ? ' · ' + S.pendingCount : ''); }
   else if (S.sync === 'busy'){ cls = 'busy'; label = 'Synchro…'; }
   else if (S.sync === 'error' && S.syncErr){ cls = 'warn'; label = 'Erreur'; }
   else { label = S.pendingCount ? S.pendingCount + ' en attente' : 'À jour'; }
-  b.className = 'sync ' + cls; b.textContent = label;
-  b.onclick = () => { if (!S.account || !hasToken()) connect(!!S.account); else if (S.syncErr) toast(S.syncErr); else syncNow(); };
+  b.className = 'sync ' + cls; b.replaceChildren(label, S.account && cls !== 'off' ? h('span', { class: 'sync-ico', 'aria-hidden': 'true' }, '↻') : '');
+  b.title = 'Envoyer tes modifications et recevoir celles des autres' + (S.lastSync ? ' · dernière synchro ' + fmtTime(S.lastSync) : '');
+  b.onclick = syncManual;
 }
 
 /* ================= installation sur le téléphone ================= */
@@ -2516,7 +2544,7 @@ function openTripSheet(){
       h('div', { class: 'small muted' }, (S.lastSync ? 'Dernière synchro : ' + fmtDay(isoDay(new Date(S.lastSync))) + ' ' + fmtTime(S.lastSync) : 'Jamais synchronisé') + (S.pendingCount ? ' · ' + S.pendingCount + ' envoi(s) en attente' : '')),
       S.syncErr ? h('div', { class: 'banner warn' }, S.syncErr) : null,
       h('div', { class: 'row' },
-        S.account ? h('button', { class: 'btn', type: 'button', onclick: () => { if (!hasToken()) connect(true); else syncNow(); } }, 'Synchroniser maintenant') : h('button', { class: 'btn primary', type: 'button', onclick: () => connect(false) }, 'Se connecter avec Google'),
+        S.account ? h('button', { class: 'btn', type: 'button', onclick: syncManual }, 'Synchroniser maintenant') : h('button', { class: 'btn primary', type: 'button', onclick: () => connect(false) }, 'Se connecter avec Google'),
         h('a', { class: 'btn', href: 'https://drive.google.com/drive/folders/' + CONFIG.rootFolderId, target: '_blank', rel: 'noopener' }, 'Dossier Drive'),
         S.account ? h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
           if (S.pendingCount && !confirmTwice()) return;
