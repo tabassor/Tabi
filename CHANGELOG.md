@@ -2,6 +2,13 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v37 · contrat v9 — 22/12/2026
+- Réarranger la journée recalcule tout de suite les trajets touchés, et seulement ceux-là (étapes, heure, jour ou position changés).
+- Corrigé : le calcul était abandonné sans être relancé si une synchronisation était en cours ; il était bloqué quand la connexion Google avait expiré ; une erreur réseau le suspendait 15 min (30 s maintenant).
+- Heure changée sans changer le trajet : « Partir à » se décale aussitôt avec la durée connue (aussi hors ligne), puis le calcul exact le remplace.
+- Étape sans heure, retour à l'hôtel ou heure passée : la durée du trajet est calculée et affichée, sans heure de départ.
+- Rien de nouveau dans les données : contrat inchangé (v9).
+
 ## v36 · contrat v9 — 22/12/2026
 - « Partir à HH:MM » entre deux étapes, affiché d'office dans Journée : heure à laquelle quitter une étape pour être à l'heure à la suivante (`depart.js`). Trajet le plus rapide entre la marche et les transports en commun, jamais le taxi ; 5 min d'avance visées, 10 min avant un train ou un bus.
 - Alertes : « Serré » (moins de 20 min sur place) et « Intenable » (il faudrait partir avant l'heure de l'étape). Bandeau « Prochain départ » pour la journée en cours. Détail et comparaison dans la fiche du trajet.

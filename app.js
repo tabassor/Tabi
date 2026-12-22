@@ -1265,7 +1265,7 @@ function legInfo(a, b){
 function legLabel(g){
   if (!g.ok) return 'Position manquante';
   if (g.eff === 'walk') return `À pied${g.style === 'promenade' ? ' · promenade' : ''} · ${g.estimated ? '≈ ' : ''}${g.walkMin} min · ${fmtDist(g.route ? g.route.length : g.straight * 1.25)}`;
-  if (g.eff === 'transit'){ const t = g.go && g.go.mode === 'transit' && g.go.min ? g.go : g.L && g.L.pick; return t && t.min ? 'Transports · ' + t.min + ' min' + (t.lines ? ' · ' + t.lines : '') : 'Transports · ' + fmtDist(g.straight) + ' à vol d’oiseau'; }
+  if (g.eff === 'transit'){ const t = g.go && g.go.mode === 'transit' && g.go.min ? g.go : g.L && g.L.pick; return t && t.min ? 'Transports · ' + (g.go && g.go.durationOnly ? '≈ ' : '') + t.min + ' min' + (t.lines ? ' · ' + t.lines : '') : 'Transports · ' + fmtDist(g.straight) + ' à vol d’oiseau'; }
   return 'Taxi · ' + fmtDist(g.straight) + ' à vol d’oiseau';
 }
 function legUrlFor(a, b){
@@ -1293,7 +1293,8 @@ function legRow(a, b){
 const durTxt = n => n >= 60 ? Math.floor(n / 60) + ' h' + (n % 60 ? ' ' + pad2(n % 60) : '') : n + ' min';
 function departLine(g){
   const d = g.go; if (!d) return null;
-  if (d.pending) return h('span', { class: 'dep wait' }, S.online ? 'Heure de départ : calcul en attente…' : 'Heure de départ : calculée au retour du réseau');
+  if (d.durationOnly) return d.pending ? h('span', { class: 'dep wait' }, navigator.onLine ? 'Durée : calcul en cours…' : 'Durée : calculée au retour du réseau') : null;
+  if (d.pending) return h('span', { class: 'dep wait' }, navigator.onLine ? 'Heure de départ : calcul en cours…' : 'Heure de départ : calculée au retour du réseau');
   if (d.none) return h('span', { class: 'dep wait' }, 'Heure de départ inconnue : aucun trajet trouvé');
   if (d.ride) return h('span', { class: 'dep' }, 'Départ ', h('b', null, d.dep));
   const late = d.stay != null && d.stay < 0;
@@ -1307,10 +1308,10 @@ function nextDepart(day){
 }
 function departSection(g){
   const d = g.go; if (!d) return null;
-  const SRC = { claude: 'Horaires déposés par Claude (tableaux horaires Google Maps).', navitime: 'NAVITIME : durées moyennes, bus non compris. Vérifie l’horaire exact dans Google Maps avant de partir.', choix: 'Itinéraire que tu as choisi ci-dessous.', marche: '' };
+  const SRC = { claude: 'Horaires déposés par Claude (tableaux horaires Google Maps).', navitime: 'NAVITIME : durées moyennes, bus non compris. Vérifie l’horaire exact dans Google Maps avant de partir.', choix: 'Itinéraire que tu as choisi ci-dessous.', provisoire: 'L’heure a changé : durée déjà connue, en attendant le nouveau calcul.', marche: '' };
   const cmp = [d.walkMin ? 'à pied ' + durTxt(d.walkMin) : null, d.transit ? 'transports ' + durTxt(d.transit.min) + ' (départ ' + d.transit.dep + ')' : null].filter(Boolean).join(' · ');
   return h('div', { class: 'sec' }, departLine(g),
-    d.dep && !d.ride ? h('div', { class: 'small' }, 'Pour être à l’heure à ' + d.target + ', arrivée prévue ' + d.arr + (d.lines ? ' · ' + d.lines : '')) : null,
+    d.dep && !d.ride && d.target ? h('div', { class: 'small' }, 'Pour être à l’heure à ' + d.target + ', arrivée prévue ' + d.arr + (d.lines ? ' · ' + d.lines : '')) : null,
     cmp && !d.ride ? h('div', { class: 'muted small' }, 'Comparé : ' + cmp + '. Le taxi n’est jamais compté.') : null,
     d.walkOnly ? h('div', { class: 'muted small' }, 'Transports non comparés : clé NAVITIME absente.') : null,
     SRC[d.src] ? h('div', { class: 'muted small' }, SRC[d.src]) : null,
@@ -2575,7 +2576,7 @@ const YM = installYamato({ h, S, all, live, save, toast, uid, meName, fmtDay, to
 // Le guide est chargé à part : s'il manque (mise à jour en cours, réseau), l'appli démarre quand même.
 import('./guide.js').then(m => { GD = m.installGuide({ h, S, LS, openSheet, sheetHead, switchView, openTripSheet, toast, ICONS, trip }); renderAll(); })
   .catch(e => console.warn('Tabi guide', e));
-import('./depart.js').then(m => { DP = m.installDepart({ S, live, bookings, hasPos, pkey, legSig, legInfo, daySeq, tripDays, currentDay, todayIso, addDays, save, setLeg, computeWalk, navKey, navUsage, navQuota, bumpNav, navitimeRoutes, navTranslate, trOf, dist, canNet, schedule }); renderAll(); })
+import('./depart.js').then(m => { DP = m.installDepart({ S, live, bookings, hasPos, pkey, legSig, legInfo, daySeq, tripDays, currentDay, todayIso, addDays, save, setLeg, computeWalk, navKey, navUsage, navQuota, bumpNav, navitimeRoutes, navTranslate, trOf, dist, schedule }); renderAll(); })
   .catch(e => console.warn('Tabi départ', e));
 import('./listes.js').then(m => { LI = m.installListes({ h, S, all, live, save, toast, uid, meName, trip, todayIso, fmtDay, fmtTime, isoDay, openSheet, sheetHead, LS, syncNow }); renderAll(); })
   .catch(e => console.warn('Tabi listes', e));
