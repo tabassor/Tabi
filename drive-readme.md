@@ -1,4 +1,4 @@
-<!-- tabi-readme v10 -->
+<!-- tabi-readme v11 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -115,7 +115,7 @@ Quand une étape est une promenade plutôt qu'un point, un élément `parcours` 
   "route": null, "by": "Claude", "at": "2030-01-10T09:00:00.000Z", "updatedAt": "2030-01-10T09:00:00.000Z", "updatedBy": "Claude" }
 ```
 
-- `points` : dans l'ordre de la marche, au moins 2 ; le premier est le départ, le dernier l'arrivée (identiques pour une boucle). `name` facultatif. Les points intermédiaires imposent le passage.
+- `points` : dans l'ordre de la marche, au moins 2 ; le premier est le départ, le dernier l'arrivée (identiques pour une boucle). `name` facultatif ; `googlePlaceId` facultatif (depuis v11) : fiche Google du point, utilisée par les liens Google Maps du départ et de l'arrivée (sinon ses coordonnées exactes). Les points intermédiaires imposent le passage.
 - `route` : `null` à la création ; l'appli calcule le tracé à pied dans les rues et le garde (hors ligne compris). Changer `points` l'invalide.
 - L'étape `place` garde sa position et tout le reste. Retirer le parcours : pierre tombale (`deleted: true`), l'étape redevient un point.
 
@@ -135,4 +135,4 @@ Quand une étape est une promenade plutôt qu'un point, un élément `parcours` 
 8. Fichiers JSON créés en `application/json`, sans conversion en Google Docs.
 9. **Géolocalisation** : toute étape, réservation ou lieu créé ou modifié par Claude est géolocalisé par une recherche Google Maps / Places (`coordSource: "google"`, `mapsUrl` avec `query_place_id`). `"estime"` seulement sans adresse précise, et c'est dit dans la note.
 10. **Trajets** : quand Claude crée ou déplace une étape, il calcule le trajet avant et après (le plus rapide entre la marche et les transports en commun, à l'heure prévue, jamais le taxi), vérifie que les heures tiennent, et dépose les éléments `depart` correspondants.
-11. **Parcours** : quand une étape est une promenade, une rue ou un circuit, Claude dépose aussi son `parcours`, départ et arrivée géolocalisés par Google Maps / Places et placés dans le sens le plus logique avec l'étape d'avant et celle d'après. Les éléments `depart` voisins visent ces deux bouts.
+11. **Parcours** : quand une étape est une promenade, une rue ou un circuit, Claude dépose aussi son `parcours`, départ et arrivée géolocalisés par Google Maps / Places (avec leur `googlePlaceId`) et placés dans le sens le plus logique avec l'étape d'avant et celle d'après. Les éléments `depart` voisins visent ces deux bouts.

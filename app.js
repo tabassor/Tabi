@@ -464,7 +464,8 @@ function insertByTime(list, e){
 /* ---- liens Google Maps ---- */
 function placeQuery(p){ if (num(p.lat) != null && p.coordSource && p.coordSource !== 'estime') return p.lat + ',' + p.lng; return [p.name, p.address || p.city].filter(Boolean).join(', '); }
 const tabelogUrl = p => p.tabelogUrl || 'https://www.google.com/search?q=' + encodeURIComponent('site:tabelog.com ' + p.name + (p.city ? ' ' + p.city : ''));
-const placeUrl = p => p.mapsUrl || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(placeQuery(p));
+const placeUrl = p0 => placeUrlOf(into(p0)); // étape « parcours » : la balise de son départ, pas le milieu du tracé
+const placeUrlOf = p => p.mapsUrl || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(placeQuery(p));
 
 /* ---- « À proximité » : recherche Google Maps autour d'une étape ou d'une réservation (v32).
    C'est un lien : rien n'est enregistré dans les données. Centre = position de l'étape, pas celle du téléphone.
@@ -1312,6 +1313,8 @@ function legUrlFor(a, b){
   const g = legInfo(a, b);
   let u = 'https://www.google.com/maps/dir/?api=1&travelmode=' + GM[g.eff] + '&destination=' + encodeURIComponent(placeQuery(b));
   if (a.status !== 'visited') u += '&origin=' + encodeURIComponent(placeQuery(a));
+  if (b._pt && b.googlePlaceId) u += '&destination_place_id=' + encodeURIComponent(b.googlePlaceId);
+  if (a._pt && a.googlePlaceId && a.status !== 'visited') u += '&origin_place_id=' + encodeURIComponent(a.googlePlaceId);
   if (g.eff === 'walk' && g.via.length) u += '&waypoints=' + encodeURIComponent(g.via.slice(0, 3).map(v => v.lat + ',' + v.lng).join('|'));
   return u;
 }
@@ -1932,7 +1935,7 @@ function openPlace(id, opts){
         h('div', { class: 'row' },
           h('button', { class: 'btn' + (p.status === 'visited' ? '' : ' primary'), type: 'button', onclick: () => toggleVisit(p) }, p.status === 'visited' ? 'Retirer le tampon' : 'Tamponner : visité'),
           p.status !== 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => save({ id, status: p.status === 'skipped' ? 'planned' : 'skipped' }) }, p.status === 'skipped' ? 'Remettre au programme' : 'Pas fait') : null,
-          h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, 'Google Maps'),
+          h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, PC && PC.of(p) ? 'Google Maps : départ' : 'Google Maps'),
           addrButton(addrInfo(p, linked[0])),
           p.status !== 'suggested' ? YM.button({ placeId: id }) : null,
           p.kind === 'resto' || p.kind === 'cafe' || p.tabelogUrl ? h('a', { class: 'btn', href: tabelogUrl(p), target: '_blank', rel: 'noopener' }, 'Tabelog' + (p.tabelogScore ? ' · ' + p.tabelogScore : '')) : null,
@@ -2621,7 +2624,7 @@ import('./guide.js').then(m => { GD = m.installGuide({ h, S, LS, openSheet, shee
   .catch(e => console.warn('Tabi guide', e));
 import('./depart.js').then(m => { DP = m.installDepart({ outOf, into, S, live, bookings, hasPos, pkey, legSig, legInfo, daySeq, tripDays, currentDay, todayIso, addDays, save, setLeg, computeWalk, navKey, navUsage, navQuota, bumpNav, navitimeRoutes, navTranslate, trOf, dist, schedule }); renderAll(); })
   .catch(e => console.warn('Tabi départ', e));
-import('./parcours.js').then(m => { PC = m.installParcours({ h, S, M, live, all, save, removeItem, toast, meName, walkRoute, shapeCoords, dist, fmtDist, markerEl, startPlacing, updateMap, renderAll, currentDay, schedule, openPlace }); M.sig = ''; renderAll(); })
+import('./parcours.js').then(m => { PC = m.installParcours({ h, S, M, live, all, save, removeItem, toast, meName, walkRoute, shapeCoords, dist, fmtDist, markerEl, startPlacing, updateMap, renderAll, currentDay, schedule, openPlace, openSheet, sheetHead }); M.sig = ''; renderAll(); })
   .catch(e => console.warn('Tabi parcours', e));
 import('./listes.js').then(m => { LI = m.installListes({ h, S, all, live, save, toast, uid, meName, trip, todayIso, fmtDay, fmtTime, isoDay, openSheet, sheetHead, LS, syncNow }); renderAll(); })
   .catch(e => console.warn('Tabi listes', e));

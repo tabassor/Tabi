@@ -3,9 +3,14 @@
 // Module à part, chargé séparément par app.js : s'il manque ou plante, l'étape reste un simple point.
 //
 // Données (contrat Drive v10) :
-//   parcours : { id: "par-<id de l'étape>", type: "parcours", placeId, points: [{lat,lng,name?}, …], route, by, at }
+//   parcours : { id: "par-<id de l'étape>", type: "parcours", placeId, points: [{lat,lng,name?,googlePlaceId?}, …], route, by, at }
 //   points[0] = départ, dernier = arrivée, les autres = passages dans l'ordre. `route` : tracé à pied calculé par l'appli.
 export const parId = id => 'par-' + id;
+const G = 'https://www.google.com/maps/';
+const ll = q => q.lat + ',' + q.lng;
+// balise Google Maps propre à un bout du parcours : sa fiche Google si elle est connue, sinon ses coordonnées exactes
+export const pinUrl = q => G + 'search/?api=1&query=' + encodeURIComponent(ll(q)) + (q.googlePlaceId ? '&query_place_id=' + encodeURIComponent(q.googlePlaceId) : '');
+const goUrl = q => G + 'dir/?api=1&travelmode=transit&destination=' + encodeURIComponent(ll(q)) + (q.googlePlaceId ? '&destination_place_id=' + encodeURIComponent(q.googlePlaceId) : '');
 const okPt = p => p && typeof p.lat === 'number' && typeof p.lng === 'number' && isFinite(p.lat) && isFinite(p.lng);
 export const parSig = pts => pts.map(p => p.lat.toFixed(5) + ',' + p.lng.toFixed(5)).join(';');
 
@@ -38,7 +43,7 @@ export function installParcours(X){
     const len = straight(pts);
     return { item: x, pts, a, b, route, line, loop: dist(a, b) < 40, len: route ? route.length : len * 1.25, min: Math.max(1, Math.round(route ? route.time / 60 : len * 1.25 / 78)) };
   }
-  const end = (p, k) => { const x = of(p); return x ? { ...p, lat: x[k].lat, lng: x[k].lng, coordSource: 'carte', mapsUrl: null, _pt: true, _pathMin: x.min } : p; };
+  const end = (p, k) => { const x = of(p); return x ? { ...p, lat: x[k].lat, lng: x[k].lng, coordSource: 'carte', mapsUrl: pinUrl(x[k]), googlePlaceId: x[k].googlePlaceId || null, _pt: true, _pathMin: x.min } : p; };
   const entry = p => end(p, 'a'), exit = p => end(p, 'b');
   const label = x => 'Parcours · ' + (x.route ? '' : '≈ ') + fmtDist(x.len) + ' · ' + (x.route ? '' : '≈ ') + x.min + ' min';
 
@@ -49,12 +54,22 @@ export function installParcours(X){
     const x = of(p); if (!x) return null;
     const off = p.status === 'skipped', done = p.status === 'visited';
     if (!off) lines.push({ coords: x.line, color: color(done), width: 4, dash: !x.route });
-    const mk = (cls, t, q) => E.marker(markerEl('par ' + cls + (done ? ' v' : '') + (off ? ' off' : ''), num + ' ' + t, onclick, num + '. ' + p.name + ' · ' + t.toLowerCase() + (q.name ? ' : ' + q.name : '')), q);
+    const mk = (cls, t, q) => E.marker(markerEl('par ' + cls + (done ? ' v' : '') + (off ? ' off' : ''), num + ' ' + t, () => openEnd(p, t, q), num + '. ' + p.name + ' · ' + t.toLowerCase() + (q.name ? ' : ' + q.name : '')), q);
     if (x.loop) mk('dep', 'Départ / arrivée', x.a); else { mk('arr', 'Arrivée', x.b); mk('dep', 'Départ', x.a); }
     return x.line;
   }
   // pendant le dessin : repères et boutons de la carte ne gênent plus les touchers
   const look = () => { if (M.el) M.el.classList.toggle('par-draw', !!draft); if (M.tools) M.tools.classList.add('par-tools'); };
+  // toucher un badge : sa propre fiche, avec sa balise Google Maps
+  const link = (t, href, cls) => h('a', { class: 'btn' + (cls ? ' ' + cls : ''), href, target: '_blank', rel: 'noopener' }, t);
+  function openEnd(p, t, q){
+    X.openSheet(close => h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': t },
+      X.sheetHead(t + ' · ' + p.name, close),
+      h('div', { class: 'sec' }, q.name ? h('div', null, h('b', null, q.name)) : null,
+        h('div', { class: 'row' }, link('Y aller', goUrl(q), 'primary'), link('Voir dans Google Maps', pinUrl(q)),
+          h('button', { class: 'btn', type: 'button', onclick: () => { close(); X.openPlace(p.id); } }, 'Fiche de l’étape'))),
+      h('div', { style: 'height:10px' })));
+  }
   function drawDraft(E, lines){
     if (preview){ const p = live(preview.id); if (!p || preview.day !== currentDay() || (p.day === preview.day && p.status !== 'suggested')) preview = null; else draw(E, lines, p, '★', () => X.openPlace(p.id)); }
     if (draft && M.placing !== tap) draft = null; // un autre placement a pris la main
@@ -108,9 +123,9 @@ export function installParcours(X){
 
   /* ---- fiche et carte de l'étape ---- */
   function mapsUrl(x){
-    const ll = q => q.lat + ',' + q.lng, mid = x.pts.slice(1, -1), step = Math.max(1, mid.length / 3);
+    const mid = x.pts.slice(1, -1), step = Math.max(1, mid.length / 3);
     const way = mid.length <= 3 ? mid : [0, 1, 2].map(i => mid[Math.floor(i * step)]); // 3 passages au plus sur téléphone (limite de Google Maps)
-    return 'https://www.google.com/maps/dir/?api=1&travelmode=walking&origin=' + encodeURIComponent(ll(x.a)) + '&destination=' + encodeURIComponent(ll(x.b)) + (way.length ? '&waypoints=' + encodeURIComponent(way.map(ll).join('|')) : '');
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=walking&origin=' + encodeURIComponent(ll(x.a)) + '&destination=' + encodeURIComponent(ll(x.b)) + (x.a.googlePlaceId ? '&origin_place_id=' + encodeURIComponent(x.a.googlePlaceId) : '') + (x.b.googlePlaceId ? '&destination_place_id=' + encodeURIComponent(x.b.googlePlaceId) : '') + (way.length ? '&waypoints=' + encodeURIComponent(way.map(ll).join('|')) : '');
   }
   function section(p, close){
     const x = of(p);
@@ -120,7 +135,8 @@ export function installParcours(X){
       h('div', { class: 'row' }, b('Dessiner un parcours', () => edit(p, close))));
     return h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Parcours'),
       h('div', null, h('b', null, label(x).replace('Parcours · ', '')), x.loop ? ' · boucle' : ''),
-      x.a.name || x.b.name ? h('div', { class: 'small' }, 'De ' + (x.a.name || 'départ') + ' à ' + (x.b.name || 'arrivée')) : null,
+      (x.loop ? [['Départ et arrivée', x.a]] : [['Départ', x.a], ['Arrivée', x.b]]).map(([t, q]) => h('div', { class: 'spread', style: 'margin-top:6px' },
+        h('span', null, h('span', { class: 'muted small' }, t), q.name ? [h('br'), q.name] : null), link('Google Maps', pinUrl(q)))),
       x.route ? null : h('div', { class: 'muted small' }, navigator.onLine ? 'Tracé dans les rues en cours de calcul…' : 'Tracé dans les rues calculé au retour du réseau.'),
       h('div', { class: 'row' }, b('Voir le parcours', () => show(p, close), 'primary'),
         h('a', { class: 'btn', href: mapsUrl(x), target: '_blank', rel: 'noopener' }, 'Suivre dans Google Maps')),

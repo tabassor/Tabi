@@ -2,6 +2,11 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v41 · contrat v11 — 23/12/2026
+- Étape « parcours » : le départ et l'arrivée ont chacun leur balise Google Maps. Toucher un badge ouvre sa fiche (« Y aller », « Voir dans Google Maps ») ; les deux liens sont aussi dans la fiche de l'étape.
+- Corrigé : le bouton « Google Maps » d'un parcours menait au milieu du tracé ; il mène maintenant au départ.
+- Contrat v11 (ajout seul) : `googlePlaceId` facultatif sur les points d'un `parcours`.
+
 ## v40 · contrat v10 — 23/12/2026
 - Étape « parcours » : le tracé et les badges « Départ » / « Arrivée » reprennent les couleurs de la journée (celles des trajets et des repères d'étape), au lieu de l'orange et du vert.
 - Rien de nouveau dans les données : contrat inchangé (v10).
