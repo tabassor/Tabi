@@ -1014,7 +1014,7 @@ function updateOverview(){
     const placed = ps.filter(hasPos);
     placed.forEach(p => {
       fit.push([p.lng, p.lat]);
-      const pc = PC && safe(() => PC.of(p), 'parcours'); if (pc && pc.line){ lines.push({ coords: pc.line, color: col, width: 4, casing: true }); fit.push(...pc.line); }
+      const pc = PC && safe(() => PC.of(p), 'parcours'); if (pc && pc.line){ lines.push({ coords: pc.line, color: col, width: 3, opacity: 0.85 }); fit.push(...pc.line); }
       const el = h('button', { class: 'dot' + (p.status === 'visited' ? ' v' : ''), type: 'button', title: 'J' + (i + 1) + ' · ' + p.name, 'aria-label': 'J' + (i + 1) + ' · ' + p.name, onclick: e => { e.stopPropagation(); goDay(d); } });
       el.style.setProperty('--c', col);
       E.marker(el, p);

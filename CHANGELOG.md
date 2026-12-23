@@ -2,6 +2,10 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v40 · contrat v10 — 23/12/2026
+- Étape « parcours » : le tracé et les badges « Départ » / « Arrivée » reprennent les couleurs de la journée (celles des trajets et des repères d'étape), au lieu de l'orange et du vert.
+- Rien de nouveau dans les données : contrat inchangé (v10).
+
 ## v39 · contrat v10 — 23/12/2026
 - Étape « parcours » : une rue, une promenade ou des illuminations sont dessinées en entier sur la carte de la journée (et de l'itinéraire), avec leur départ et leur arrivée (`parcours.js`).
 - Le trajet précédent mène au départ du parcours, le suivant part de son arrivée : durées et heures de départ recalculées en conséquence. « Serré » s'affiche aussi quand le temps sur place est plus court que la marche du parcours.

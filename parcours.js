@@ -10,14 +10,15 @@ const okPt = p => p && typeof p.lat === 'number' && typeof p.lng === 'number' &&
 export const parSig = pts => pts.map(p => p.lat.toFixed(5) + ',' + p.lng.toFixed(5)).join(';');
 
 const CSS = `
-.mk.par{width:auto;height:24px;min-width:0;padding:0 8px;border-radius:12px;border-color:#fff;color:#fff;font:700 11.5px var(--f-body,inherit);white-space:nowrap}
-.mk.par.dep{background:#1B7F4B}.mk.par.arr{background:#C2410C}.mk.par.pass{background:#475569;padding:0 7px}
+.mk.par{width:auto;height:24px;min-width:0;padding:0 8px;border-radius:12px;font:700 11.5px var(--f-body,inherit);white-space:nowrap}
+.mk.par.pass{padding:0 7px}
 .mk.par.off{opacity:.45}
-.chip.par{border-color:#C2410C;color:#C2410C}
 .par-draw .mk{pointer-events:none}.par-draw .par-tools{display:none!important}
 .par-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 `;
-const COLOR = '#C2410C';
+// v40 : mêmes couleurs que les trajets de la journée (gris de l'itinéraire, couleur du tampon une fois visité)
+const css = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
+const color = done => done ? css('--stamp', '#6338B0') : css('--route', '#8A93AB');
 
 const sum = (pts, dist) => { let n = 0; for (let i = 1; i < pts.length; i++) n += dist(pts[i - 1], pts[i]); return n; };
 
@@ -46,9 +47,9 @@ export function installParcours(X){
   let preview = null; // { id, day } : parcours d'une idée ou suggestion, montré sur la journée affichée
   function draw(E, lines, p, num, onclick){
     const x = of(p); if (!x) return null;
-    const off = p.status === 'skipped';
-    if (!off) lines.push({ coords: x.line, color: COLOR, width: 5, casing: true, dash: !x.route });
-    const mk = (cls, t, q) => E.marker(markerEl('par ' + cls + (off ? ' off' : ''), num + ' ' + t, onclick, num + '. ' + p.name + ' · ' + t.toLowerCase() + (q.name ? ' : ' + q.name : '')), q);
+    const off = p.status === 'skipped', done = p.status === 'visited';
+    if (!off) lines.push({ coords: x.line, color: color(done), width: 4, dash: !x.route });
+    const mk = (cls, t, q) => E.marker(markerEl('par ' + cls + (done ? ' v' : '') + (off ? ' off' : ''), num + ' ' + t, onclick, num + '. ' + p.name + ' · ' + t.toLowerCase() + (q.name ? ' : ' + q.name : '')), q);
     if (x.loop) mk('dep', 'Départ / arrivée', x.a); else { mk('arr', 'Arrivée', x.b); mk('dep', 'Départ', x.a); }
     return x.line;
   }
@@ -60,7 +61,7 @@ export function installParcours(X){
     look();
     if (!draft) return;
     draft.pts.forEach((q, i) => E.marker(markerEl('par ' + (i === 0 ? 'dep' : i === draft.pts.length - 1 ? 'arr' : 'pass'), i === 0 ? 'Départ' : String(i + 1), () => {}, 'Point ' + (i + 1)), q));
-    if (draft.pts.length > 1) lines.push({ coords: draft.pts.map(q => [q.lng, q.lat]), color: COLOR, width: 4, dash: true });
+    if (draft.pts.length > 1) lines.push({ coords: draft.pts.map(q => [q.lng, q.lat]), color: color(false), width: 4, dash: true });
   }
   function show(p, close){
     if (close) close();
