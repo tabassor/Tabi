@@ -36,12 +36,13 @@ export function distM(a, b){
 }
 
 /* ---------- trajet à pied ---------- */
-export async function walkRoute(pts){
-  try { return await valhalla(pts); }
+// mid : 'through' (détours d'un trajet, sans demi-tour) ou 'via' (passages d'un parcours, demi-tour permis)
+export async function walkRoute(pts, mid = 'through'){
+  try { return await valhalla(pts, mid); }
   catch (e){ console.warn('Tabi: Valhalla indisponible, essai OSRM', e); return await osrm(pts); }
 }
-async function valhalla(pts){
-  const body = { locations: pts.map((p, i) => ({ lat: p.lat, lon: p.lng, type: i === 0 || i === pts.length - 1 ? 'break' : 'through' })),
+async function valhalla(pts, mid){
+  const body = { locations: pts.map((p, i) => ({ lat: p.lat, lon: p.lng, type: i === 0 || i === pts.length - 1 ? 'break' : mid })),
     costing: 'pedestrian', directions_options: { language: 'fr-FR', units: 'kilometers' } };
   const j = await getJson(VALHALLA + '?json=' + encodeURIComponent(JSON.stringify(body)));
   const t = j && j.trip; if (!t || !t.legs) throw new Error('aucun trajet');

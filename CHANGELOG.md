@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v39 · contrat v10 — 23/12/2026
+- Étape « parcours » : une rue, une promenade ou des illuminations sont dessinées en entier sur la carte de la journée (et de l'itinéraire), avec leur départ et leur arrivée (`parcours.js`).
+- Le trajet précédent mène au départ du parcours, le suivant part de son arrivée : durées et heures de départ recalculées en conséquence. « Serré » s'affiche aussi quand le temps sur place est plus court que la marche du parcours.
+- Dans la fiche de l'étape : dessiner au doigt, redessiner, inverser le sens, retirer, voir en entier, suivre dans Google Maps.
+- Contrat v10 (ajout seul) : type `parcours`, règle 11 pour Claude. Les données v9 restent lues sans changement.
+
 ## v38 · contrat v9 — 22/12/2026
 - Synchronisation seule dès qu'on modifie quelque chose (environ 1 s après). Corrigé : une coupure réseau d'un instant laissait l'appli « hors ligne » (nouvel essai après 10 s) ; une modification faite pendant une synchro attendait jusqu'à 45 s ; un fichier refusé bloquait tous les envois suivants.
 - Connexion Google (une heure, limite de Google) : renouvelée au premier geste dès qu'il reste moins de 10 min, y compris par un glisser-déposer. Une fenêtre Google peut apparaître un instant.

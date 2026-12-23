@@ -1,4 +1,4 @@
-<!-- tabi-readme v9 -->
+<!-- tabi-readme v10 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -35,6 +35,7 @@ Champs communs : `id` (chaîne unique **tous types confondus** : un lieu et sa r
 | `travelers` (id `voyageurs`, depuis v8) | `names` : prénoms à qui l'on peut attribuer un élément de liste (prénom du compte Google, pour que « Mes éléments » le reconnaisse) |
 | `memo` (depuis v8) | note pratique d'une étape, une par étape, id `memo-<id de l'étape>` : `placeId` ou `bookingId`, `text`, `by`, `at` ; ses photos sont des `media` de `role: "pratique"` rattachées par le même `placeId` ou `bookingId` |
 | `depart` (depuis v9) | horaires d'un trajet, déposés par Claude (voir « Trajets et heures de départ ») : `from`, `to`, `day`, `target`, `a`, `b`, `walk`, `transit`, `src`, `at` |
+| `parcours` (depuis v10) | étape qui est un parcours (rue, promenade, illuminations), id `par-<id de l'étape>` : `placeId`, `points`, `route` (tracé calculé par l'appli), `by`, `at` (voir « Étapes parcours ») |
 | `leg` (géré par l'appli) | trajet entre deux étapes : ne jamais créer ni modifier |
 
 Suivi d'une réservation (tableaux, tous facultatifs) :
@@ -104,6 +105,20 @@ Tabi affiche pour chaque étape l'heure à laquelle partir pour être à l'heure
 - `target` : heure de l'étape d'arrivée ; `walk` : minutes à pied (ou null) ; `transit` : trajet en transports qui arrive avant `target` (ou null). L'appli retient celui qui permet de partir le plus tard.
 - L'élément est ignoré dès que l'heure ou le jour de l'arrivée change, ou qu'une des deux étapes bouge de plus de 200 m : l'appli recalcule alors seule.
 
+## Étapes « parcours » (depuis v10)
+
+Quand une étape est une promenade plutôt qu'un point, un élément `parcours` la complète. L'appli dessine le parcours entier sur la carte, avec « Départ » et « Arrivée ». Le trajet précédent mène au départ, le suivant part de l'arrivée.
+
+```json
+{ "id": "par-<id de l'étape>", "type": "parcours", "placeId": "<id de l'étape>",
+  "points": [ { "lat": 35.0, "lng": 139.0, "name": "Début de la rue" }, { "lat": 35.002, "lng": 139.0 }, { "lat": 35.004, "lng": 139.001, "name": "Bout de la rue" } ],
+  "route": null, "by": "Claude", "at": "2030-01-10T09:00:00.000Z", "updatedAt": "2030-01-10T09:00:00.000Z", "updatedBy": "Claude" }
+```
+
+- `points` : dans l'ordre de la marche, au moins 2 ; le premier est le départ, le dernier l'arrivée (identiques pour une boucle). `name` facultatif. Les points intermédiaires imposent le passage.
+- `route` : `null` à la création ; l'appli calcule le tracé à pied dans les rues et le garde (hors ligne compris). Changer `points` l'invalide.
+- L'étape `place` garde sa position et tout le reste. Retirer le parcours : pierre tombale (`deleted: true`), l'étape redevient un point.
+
 ## Règles pour Claude
 
 1. **Créer, ne pas réécrire.** Claude crée de nouveaux fichiers dans `data/`. Il ne modifie pas les lieux, notes, photos ou trajets existants sans demande explicite.
@@ -120,3 +135,4 @@ Tabi affiche pour chaque étape l'heure à laquelle partir pour être à l'heure
 8. Fichiers JSON créés en `application/json`, sans conversion en Google Docs.
 9. **Géolocalisation** : toute étape, réservation ou lieu créé ou modifié par Claude est géolocalisé par une recherche Google Maps / Places (`coordSource: "google"`, `mapsUrl` avec `query_place_id`). `"estime"` seulement sans adresse précise, et c'est dit dans la note.
 10. **Trajets** : quand Claude crée ou déplace une étape, il calcule le trajet avant et après (le plus rapide entre la marche et les transports en commun, à l'heure prévue, jamais le taxi), vérifie que les heures tiennent, et dépose les éléments `depart` correspondants.
+11. **Parcours** : quand une étape est une promenade, une rue ou un circuit, Claude dépose aussi son `parcours`, départ et arrivée géolocalisés par Google Maps / Places et placés dans le sens le plus logique avec l'étape d'avant et celle d'après. Les éléments `depart` voisins visent ces deux bouts.

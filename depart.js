@@ -100,7 +100,7 @@ export function installDepart(X){
     const stay = !a.anchor && toMin(a.time) != null ? toMin(best.dep) - toMin(a.time) : null;
     return { ...best, target: b.time, src: best.mode === 'walk' ? 'marche' : src, walkMin, transit, walkOnly: noKey,
       approx: best.mode === 'walk' ? !g.route && !(c && c.walk) : src === 'navitime' || src === 'provisoire',
-      stay: stay != null && stay < -720 ? stay + 1440 : stay, tight: stay != null && a.status !== 'visited' && stay > -720 && stay < STAY_MIN };
+      stay: stay != null && stay < -720 ? stay + 1440 : stay, tight: stay != null && a.status !== 'visited' && stay > -720 && stay < Math.max(STAY_MIN, a._pathMin || 0) };
   }
 
   /* ---- calcul en arrière-plan : journée affichée d'abord, puis les jours suivants ----
@@ -114,7 +114,7 @@ export function installDepart(X){
     for (const day of days){
       const { route } = daySeq(day);
       for (let i = 1; i < route.length; i++){
-        const a = route[i - 1], b = route[i], target = targetOf(b);
+        const a = X.outOf(route[i - 1]), b = X.into(route[i]), target = targetOf(b);
         if (!hasPos(a) || !hasPos(b) || b.status === 'visited' || isRide(a)) continue;
         const g = legInfo(a, b); if (g.chosen === 'taxi') continue;
         const free = target == null || passed(b, target);
