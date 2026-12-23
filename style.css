@@ -605,6 +605,24 @@ span.lthumb .ki{width:22px;height:22px}
 .ymp-center{font-family:var(--f-display);font-weight:700;font-size:24px}
 @media (max-width:420px){.ymp-row{grid-template-columns:1fr;gap:0}.ymp-v.big{font-size:26px}}
 
+/* Agences Yamato sur la carte (v42, agences.js) */
+.ya{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px}
+.ya .row input{flex:1;min-width:0}
+.ya-map{position:relative;height:260px;border-radius:10px;overflow:hidden;background:var(--paper)}
+.ya-map[hidden]{display:none}
+.ya-pin{width:32px;height:32px;padding:0;border-radius:50%;border:2px solid #fff;background:#2A231B;color:#fff;font:700 13px var(--f-mono);box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:pointer}
+.ya-pin.on{background:var(--ok);width:38px;height:38px;z-index:3}
+.ya-here{width:18px;height:18px;border-radius:50%;background:var(--stamp);border:3px solid #fff;box-shadow:0 0 0 2px var(--stamp)}
+.ya-list{display:flex;flex-direction:column}
+.ya-row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-right:4px}
+.ya-row.on{background:var(--stamp-soft)}
+.ya-row>a{padding:12px 6px}
+.ya-pick{flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start;text-align:left;background:none;border:0;padding:9px 4px;color:inherit;font:inherit;cursor:pointer}
+.ya-n{flex:none;min-width:22px;font-weight:700}
+.ya-b{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.ya-paste{display:flex;flex-direction:column;gap:6px}
+.linkish{background:none;border:0;padding:6px 0;font:inherit;color:var(--stamp);text-decoration:underline;cursor:pointer}
+
 /* v28 : un trajet (étape de type transport) a sa propre forme : billet aux coins coupés, perforé, au lieu du rond */
 .stops[data-day] .stamp.trajet:not(.done),.stamp.trajet:not(.done){border-radius:7px;width:44px;height:30px;border-style:dashed;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}
 .stop:has(.stamp.trajet) .name{font-style:italic}

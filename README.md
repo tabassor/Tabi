@@ -81,6 +81,7 @@ Code : `yamato.js`. Bouton « Envoyer des bagages (Yamato) » dans la fiche d'un
 - **Fiche « bordereau »** : plan du bordereau, puis une carte par case dans l'ordre du formulaire imprimé (16 zones), chacune avec le libellé japonais imprimé, sa traduction et la valeur à écrire, ou « ne rien écrire », « à cocher », « déjà imprimé ». Adresses reprises des réservations et étapes (`addressJa`, sinon `address`), code postal extrait s'il y figure ; les cases vides sont signalées.
 - **Montrer au guichet** : plein écran, japonais seulement, gros caractères, écran maintenu allumé.
 - **Retrait en agence** (センター受取) : code d'agence à 6 chiffres, nom et adresse de l'agence ; la case 「宅急便センター受け取りサービス」 est cochée ; rappel du dernier jour de garde (7 jours) et des pièces à présenter.
+- **Agences sur la carte** (v42, `agences.js`) : les plus proches d'une adresse, à toucher sur la carte ou dans la liste, ou retrouvées par leur code ; elles remplissent les quatre cases. Données : éléments `agences` du Drive (contrat v12), car la recherche officielle n'est pas lisible depuis un autre site et n'autorise que la copie privée. Hors du relevé : « Coller une fiche ».
 - **Contrôles** : date souhaitée entre le lendemain du dépôt et 7 jours après ; pas de retrait en agence pour un dépôt en konbini.
 - **Enregistrement** : réservation `kind: "bagages"` avec un objet `yamato` (contrat v6). Fonctionne hors ligne.
 

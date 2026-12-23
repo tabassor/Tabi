@@ -2618,7 +2618,22 @@ const L = installLieux({ h, S, all, live, save, toast, uid, meName, num, dist, f
   nearbyNames, viewIdeas, placesOf, addrButton, openPhoto, parseCoords });
 const FR = installFrise({ h, S, all, live, save, toast, fmtDay, todayIso, tripDays, trip, daySeq, bookings, bookingsOf, mediaOf, places, placesOf,
   openPlace, openBooking, openSheet, sheetHead, kindIcon, kindKey, KINDS, LS, renderAll });
-const YM = installYamato({ h, S, all, live, save, toast, uid, meName, fmtDay, todayIso, bookings, places, openSheet, sheetHead, LS, schedule });
+// Recherche d'une adresse, pour les agences Yamato : Google si une clé est enregistrée, sinon (ou sans résultat) OpenStreetMap.
+async function geoSearch(q){
+  const session = uid() + uid(); let err = null;
+  if (gKey()) try {
+    const c = tripDays().includes(todayIso()) ? todayIso() : currentDay(); const b = (c ? daySeq(c).seq.find(hasPos) : null) || places().find(hasPos) || { lat: 35.68, lng: 139.76 };
+    bumpG('ac'); const l = await googleAutocomplete(gKey(), q, { lat: b.lat, lng: b.lng }, session); if (l.length) return { session, list: l };
+  } catch (e){ err = e; console.warn('Tabi adresse', e); }
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=jp&accept-language=fr,en,ja&q=' + encodeURIComponent(q));
+  if (!r.ok) throw err || new Error('recherche ' + r.status);
+  return { session, list: (await r.json()).map(x => ({ src: 'osm', name: x.name || x.display_name.split(',')[0], sub: x.display_name, lat: +x.lat, lng: +x.lon })) };
+}
+async function geoResolve(r, session){
+  if (r.src !== 'g') return { lat: r.lat, lng: r.lng };
+  bumpG('det'); const d = await googlePlace(gKey(), r.id, session); return { lat: d.lat, lng: d.lng };
+}
+const YM = installYamato({ h, S, all, live, save, toast, uid, meName, fmtDay, todayIso, bookings, places, openSheet, sheetHead, LS, schedule, num, dist, fmtDist, geoSearch, geoResolve, CONFIG });
 // Le guide est chargé à part : s'il manque (mise à jour en cours, réseau), l'appli démarre quand même.
 import('./guide.js').then(m => { GD = m.installGuide({ h, S, LS, openSheet, sheetHead, switchView, openTripSheet, toast, ICONS, trip }); renderAll(); })
   .catch(e => console.warn('Tabi guide', e));

@@ -1,4 +1,4 @@
-<!-- tabi-readme v11 -->
+<!-- tabi-readme v12 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -36,6 +36,7 @@ Champs communs : `id` (chaîne unique **tous types confondus** : un lieu et sa r
 | `memo` (depuis v8) | note pratique d'une étape, une par étape, id `memo-<id de l'étape>` : `placeId` ou `bookingId`, `text`, `by`, `at` ; ses photos sont des `media` de `role: "pratique"` rattachées par le même `placeId` ou `bookingId` |
 | `depart` (depuis v9) | horaires d'un trajet, déposés par Claude (voir « Trajets et heures de départ ») : `from`, `to`, `day`, `target`, `a`, `b`, `walk`, `transit`, `src`, `at` |
 | `parcours` (depuis v10) | étape qui est un parcours (rue, promenade, illuminations), id `par-<id de l'étape>` : `placeId`, `points`, `route` (tracé calculé par l'appli), `by`, `at` (voir « Étapes parcours ») |
+| `agences` (depuis v12) | agences Yamato d'un secteur, déposées par Claude (voir « Agences Yamato ») : `service` (`yamato`), `zone`, `at`, `source`, `list` |
 | `leg` (géré par l'appli) | trajet entre deux étapes : ne jamais créer ni modifier |
 
 Suivi d'une réservation (tableaux, tous facultatifs) :
@@ -66,6 +67,19 @@ Une `booking` de `kind: "bagages"` peut porter un objet facultatif `yamato`, éc
 `srcId` = `id` de la réservation ou de l'étape d'où l'adresse a été reprise (`addressJa`, sinon `address`). `mode: "centre"` = retrait en agence Yamato (宅急便センター受け取りサービス). Le numéro de suivi va dans `confirmation`. Les lignes de `deadlines` et `todos` créées par la fiche portent `"src": "yamato"` (l'appli les remplace quand on modifie la fiche). Claude ne crée pas d'objet `yamato` : il laisse la famille remplir la fiche. Les fichiers v5 restent lus sans changement.
 
 Une photo se rattache à une étape par `placeId` (lieu) ou `bookingId` (rendez-vous ou hôtel sans lieu) ; sans les deux, elle reste au journal du jour (`day`).
+
+## Agences Yamato (depuis v12)
+
+Un `agences` = un secteur (id `agences-yamato-<secteur>`, 60 Ko au plus par fichier ; découper au besoin). L'appli y cherche les agences les plus proches d'une adresse et remplit le bordereau, sur la carte ou par le code.
+
+```json
+{ "id": "agences-yamato-exemple", "type": "agences", "service": "yamato", "zone": "Exemple", "at": "2026-01-01",
+  "source": "https://locations2.kuronekoyamato.co.jp/yamato01/",
+  "list": [{ "c": "123456", "n": "例営業所", "z": "100-0001", "a": "東京都…", "la": 35.0, "lo": 139.0,
+             "h": ["0900-1900", "0900-1900", "", ""], "x": [{ "a": "2026-12-31", "b": "2027-01-02", "h": "" }] }] }
+```
+
+`c` code (6 chiffres), `n` nom officiel, `z` code postal, `a` adresse, `la` / `lo` position donnée par Yamato, `h` horaires semaine / samedi / dimanche / férié (`""` = fermé), `x` (facultatif) horaires exceptionnels entre deux dates. Claude ajoute un secteur ou met à jour un relevé à la demande, d'après la fiche officielle de chaque agence, seulement les agences qui acceptent le retrait ; jamais un code ni une adresse de mémoire. Copie à usage privé : ces données restent dans ce Drive, jamais dans le dépôt public. Les fichiers v11 restent lus sans changement.
 
 ## Listes de départ et notes pratiques (depuis v8)
 

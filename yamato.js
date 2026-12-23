@@ -80,13 +80,14 @@ export function slipCases(y){
   ];
 }
 // Points bloquants ou à vérifier, calculés à partir des données (aucun réseau).
-export function slipChecks(y, where){
+export function slipChecks(y, where, closedOn){
   y = y || {}; const to = y.to || {}, out = [];
   const cases = slipCases(y);
   const missing = cases.filter(c => c.need && !String(c.val || '').trim()).map(c => c.n);
   if (missing.length) out.push({ lvl: 'warn', t: 'À compléter : case' + (missing.length > 1 ? 's ' : ' ') + missing.join(', ') + '.' });
   if (to.mode === 'centre'){
     if (to.centerCode && !validCenterCode(to.centerCode)) out.push({ lvl: 'warn', t: 'Le code d’agence doit avoir 6 chiffres.' });
+    if (closedOn) out.push({ lvl: 'warn', t: 'D’après Yamato, l’agence est fermée le ' + jaDate(closedOn) + ' : change la date de retrait ou d’agence.' });
     out.push({ lvl: 'warn', t: 'Retrait en agence : à déposer dans une agence Yamato, pas en konbini (FAQ 1420).' });
   }
   const w = dateWindow(y.deposit);
@@ -97,6 +98,9 @@ export function slipChecks(y, where){
 }
 
 export function installYamato(X){
+  // Agences sur la carte : module chargé à part ; s'il manque, la saisie à la main reste possible.
+  let AG = null, agMod = null, lastFinder = null;
+  import('./agences.js').then(m => { agMod = m; AG = m.installAgences(X); if (S.sheet) S.sheet.render(); }).catch(e => console.warn('Tabi agences', e));
   const { h, S, all, live, save, toast, uid, meName, fmtDay, todayIso, bookings, places, openSheet, sheetHead, LS, schedule } = X;
 
   /* ---------- adresses disponibles : réservations et étapes qui ont une adresse ---------- */
@@ -117,6 +121,9 @@ export function installYamato(X){
     const sp = splitPostcode(raw);
     return { postcode: sp.postcode, address: sp.rest, phone: pick('phone'), nameJa: pick('nameJa'), fromJa: !!pick('addressJa') };
   }
+  // Les mêmes, quand leur position est connue : points de départ de la recherche d'agences.
+  const geoSources = () => sources().map(x => { const p = x.p || (x.b && live(x.b.placeId)) || null; const g = [x.b, p].find(v => v && typeof v.lat === 'number' && typeof v.lng === 'number');
+    return g ? { id: x.id, label: x.label, lat: g.lat, lng: g.lng } : null; }).filter(Boolean);
   const sender = () => { try { return JSON.parse(LS.get('tabi.yamato.sender') || '{}') || {}; } catch { return {}; } };
 
   /* ---------- brouillon initial ---------- */
@@ -147,7 +154,36 @@ export function installYamato(X){
     if (bare && bare.date){ y.deposit = bare.date; const w = dateWindow(y.deposit); if (y.date && w && (y.date < w.min || y.date > w.max)) y.date = ''; }
     y.from = y.from || {}; y.to = y.to || {};
     let bid = existing ? existing.id : bare ? bare.id : null, where = 'agence', dirty = !existing;
-    let paint = () => {};
+    let paint = () => {}, finder = null, codeMsg = null;
+    const other = { adresse: null, centre: null }; // saisie de l'autre mode (adresse / agence), rendue si on y revient
+    const LOC = ['srcId', 'postcode', 'address', 'centerCode', 'centerName'];
+    const setMode = m => {
+      if (y.to.mode === m) return;
+      other[y.to.mode === 'centre' ? 'centre' : 'adresse'] = Object.fromEntries(LOC.map(k => [k, y.to[k] || '']));
+      // l'adresse du logement ne doit pas rester dans les cases de l'agence, et inversement
+      const back = other[m] || (m === 'centre' ? { srcId: y.to.srcId || '', postcode: '', address: '', centerCode: '', centerName: '' }
+        : (() => { const a = addrOf(sources().find(s => s.id === y.to.srcId)); return { srcId: y.to.srcId || '', postcode: a.postcode, address: a.address, centerCode: '', centerName: '' }; })());
+      Object.assign(y.to, back); set('to.mode', m); codeMsg = null; reload();
+    };
+    // Agence choisie sur la carte, dans la liste, par son code ou par sa fiche collée : les quatre cases d'un coup.
+    const fillOffice = a => {
+      set('to.centerCode', a.c); set('to.centerName', a.n); set('to.postcode', a.z); set('to.address', a.a); codeMsg = null;
+      for (const [id, v] of [['ym-cc', a.c], ['ym-cn', a.n], ['ym-to-pc', a.z], ['ym-to-addr', a.a]]){ const el = document.getElementById(id); if (el) el.value = v; }
+      codeNote(); paint(); toast('Agence choisie · ' + a.n);
+    };
+    const codeNote = () => { const el = document.getElementById('ym-code-msg'); if (!el) return; el.replaceChildren(...(codeMsg ? [codeMsg.t, ' ', h('a', { href: agMod.officeUrl(codeMsg.c), target: '_blank', rel: 'noopener' }, 'Ouvrir sa fiche Yamato')] : [])); };
+    const onCode = v => {
+      set('to.centerCode', v); codeMsg = null; const c = digits(v);
+      if (AG && c.length === 6){
+        const a = AG.byCode(c);
+        if (a){ fillOffice(a); if (finder) finder.refresh(); return; }
+        // code inconnu : ne pas garder le nom et l'adresse d'une autre agence
+        for (const [k, id] of [['centerName', 'ym-cn'], ['postcode', 'ym-to-pc'], ['address', 'ym-to-addr']]){ set('to.' + k, ''); const el = document.getElementById(id); if (el) el.value = ''; }
+        codeMsg = { c, t: 'Code absent des agences relevées. Vérifie-le, ou copie la fiche officielle puis « Coller une fiche ».' };
+      }
+      codeNote(); paint();
+    };
+    const closedOn = () => { const a = AG && y.to.mode === 'centre' && AG.byCode(digits(y.to.centerCode)); return a && y.date && agMod.hoursOn(a, y.date) === '' ? y.date : null; };
     const set = (path, v) => { const k = path.split('.'); let o = y; while (k.length > 1) o = o[k.shift()]; o[k[0]] = v; dirty = true; };
     // Choix structurant (liste, bouton radio) : on quitte le champ puis on reconstruit la fiche (Tabi gèle l'affichage pendant la saisie).
     const reload = () => { const a = document.activeElement; if (a && a.closest && a.closest('.sheet.ym') && a.blur) a.blur(); S.sheet && S.sheet.render(); };
@@ -185,7 +221,7 @@ export function installYamato(X){
       const w = dateWindow(y.deposit);
       const preview = h('div', { class: 'ym-preview' });
       paint = () => {
-        const cs = slipCases(y), ck = slipChecks(y, where);
+        const cs = slipCases(y), ck = slipChecks(y, where, closedOn());
         preview.replaceChildren(
           ck.length ? h('div', { class: 'sec' }, ck.map(c => h('div', { class: 'banner warn small' + (c.lvl === 'stop' ? ' ym-stop' : '') }, c.t))) : null,
           h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Le bordereau, case par case'), slipMap(cs)),
@@ -193,6 +229,11 @@ export function installYamato(X){
         const sv = document.getElementById('ym-save'); if (sv && bid) sv.textContent = dirty ? 'Enregistrer les changements' : 'Enregistré ✓';
       };
       paint();
+      if (y.to.mode === 'centre' && AG){
+        if (!finder){ if (lastFinder) lastFinder.destroy(); try { finder = lastFinder = AG.finder({ start: geoSources().some(s => s.id === y.to.srcId) ? y.to.srcId : '', sources: geoSources, selected: () => digits(y.to.centerCode), day: () => y.date || '', onPick: fillOffice }); } catch (e){ console.warn('Tabi agences', e); } }
+        else finder.refresh();
+      }
+      setTimeout(codeNote);
       return h('div', { class: 'sheet ym', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Bordereau Yamato' },
         sheetHead('Bordereau Yamato 宅急便', close),
         h('div', { class: 'sec' },
@@ -218,16 +259,18 @@ export function installYamato(X){
             h('label', { class: 'f' }, 'Adresse (japonais)', inp('from.address', { type: 'text', id: 'ym-from-addr', lang: 'ja' }))),
           h('div', { class: 'eyebrow', style: 'margin-top:6px' }, 'Destination お届け先'),
           h('div', { class: 'row', role: 'radiogroup' },
-            h('label', { class: 'row' }, h('input', { type: 'radio', name: 'ym-mode', id: 'ym-mode-adresse', checked: y.to.mode !== 'centre', onchange: () => { set('to.mode', 'adresse'); reload(); } }), 'À une adresse'),
-            h('label', { class: 'row' }, h('input', { type: 'radio', name: 'ym-mode', id: 'ym-mode-centre', checked: y.to.mode === 'centre', onchange: () => { set('to.mode', 'centre'); reload(); } }), 'En agence Yamato センター受取')),
+            h('label', { class: 'row' }, h('input', { type: 'radio', name: 'ym-mode', id: 'ym-mode-adresse', checked: y.to.mode !== 'centre', onchange: () => setMode('adresse') }), 'À une adresse'),
+            h('label', { class: 'row' }, h('input', { type: 'radio', name: 'ym-mode', id: 'ym-mode-centre', checked: y.to.mode === 'centre', onchange: () => setMode('centre') }), 'En agence Yamato センター受取')),
           y.to.mode === 'centre' ? [
+            finder ? finder.el : null,
             h('div', { class: 'grid2' },
-              h('label', { class: 'f' }, 'Code de l’agence (6 chiffres)', inp('to.centerCode', { type: 'text', id: 'ym-cc', inputmode: 'numeric', maxlength: '8' })),
+              h('label', { class: 'f' }, 'Code de l’agence (6 chiffres)', h('input', { type: 'text', id: 'ym-cc', inputmode: 'numeric', maxlength: '8', autocomplete: 'off', value: y.to.centerCode || '', oninput: e => onCode(e.target.value) })),
               h('label', { class: 'f' }, 'Nom de l’agence (japonais)', inp('to.centerName', { type: 'text', id: 'ym-cn', lang: 'ja', placeholder: '…センター' }))),
             h('div', { class: 'grid2' },
               h('label', { class: 'f' }, 'Code postal de l’agence', inp('to.postcode', { type: 'text', id: 'ym-to-pc', inputmode: 'numeric' })),
               h('label', { class: 'f' }, 'Adresse de l’agence', inp('to.address', { type: 'text', id: 'ym-to-addr', lang: 'ja' }))),
-            h('div', { class: 'muted small' }, 'Code, nom, code postal et adresse : sur la recherche d’agences de Yamato (en ligne). ', h('a', { href: CENTER_SEARCH, target: '_blank', rel: 'noopener' }, 'Chercher une agence')),
+            h('div', { class: 'small warn-t', id: 'ym-code-msg', 'aria-live': 'polite' }),
+            h('div', { class: 'muted small' }, 'Choisis l’agence sur la carte, ou tape son code : le reste se remplit. À la main : ', h('a', { href: CENTER_SEARCH, target: '_blank', rel: 'noopener' }, 'recherche Yamato'), '.'),
           ] : [
             h('label', { class: 'f' }, 'Lieu d’arrivée', srcSel('to')),
             h('div', { class: 'grid2' },

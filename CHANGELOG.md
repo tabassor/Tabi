@@ -2,6 +2,13 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v42 · contrat v12 — 23/12/2026
+- Bordereau Yamato, retrait en agence : carte et liste des agences les plus proches d'une adresse (étape ou réservation du voyage, adresse tapée, ma position). Toucher une agence remplit le code, le nom, le code postal et l'adresse (`agences.js`).
+- Taper le code à 6 chiffres remplit aussi le reste. Agence absente du relevé : lien vers sa fiche officielle, et « Coller une fiche ».
+- Horaires habituels du jour de retrait affichés, avec un avertissement si l'agence est fermée ce jour-là.
+- Corrigé : en passant de « À une adresse » à « En agence », l'adresse du logement restait dans les cases de l'agence.
+- Contrat v12 (ajout seul) : type `agences`, relevé gardé dans le Drive familial (jamais dans ce dépôt), utilisable hors ligne.
+
 ## v41 · contrat v11 — 23/12/2026
 - Étape « parcours » : le départ et l'arrivée ont chacun leur balise Google Maps. Toucher un badge ouvre sa fiche (« Y aller », « Voir dans Google Maps ») ; les deux liens sont aussi dans la fiche de l'étape.
 - Corrigé : le bouton « Google Maps » d'un parcours menait au milieu du tracé ; il mène maintenant au départ.
