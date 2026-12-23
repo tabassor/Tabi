@@ -2,6 +2,11 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v43 · contrat v12 — 24/12/2026
+- Carte de la journée : repères des étapes, trajets et parcours à la couleur de la journée. Avant, les repères et les trajets faits étaient à la couleur d'accent (sarcelle depuis le 31/10), les trajets à venir en gris.
+- Trajet fait : trait plein plus épais ; à venir : plus léger ; pas encore calculé : pointillé. Les couleurs officielles des lignes de métro restent visibles en ouvrant un trajet.
+- Rien de nouveau dans les données : contrat inchangé (v12).
+
 ## v42 · contrat v12 — 23/12/2026
 - Bordereau Yamato, retrait en agence : carte et liste des agences les plus proches d'une adresse (étape ou réservation du voyage, adresse tapée, ma position). Toucher une agence remplit le code, le nom, le code postal et l'adresse (`agences.js`).
 - Taper le code à 6 chiffres remplit aussi le reste. Agence absente du relevé : lien vers sa fiche officielle, et « Coller une fiche ».

@@ -673,3 +673,8 @@ details.near .near-box { display: flex; flex-direction: column; gap: 8px; margin
 .sync-ico{font-size:13px;line-height:1;margin-left:1px}
 .sync.busy .sync-ico{animation:sync-spin 1s linear infinite}
 @keyframes sync-spin{to{transform:rotate(360deg)}}
+
+/* v43 : repères des étapes à la couleur de la journée */
+.mk.jour{border-color:var(--c);color:var(--c)}
+.mk.jour.v{background:var(--c);color:#fff}
+@media (prefers-color-scheme: dark){.mk.jour:not(.v){color:color-mix(in srgb,var(--c) 50%,#fff)}}

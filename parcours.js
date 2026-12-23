@@ -21,9 +21,8 @@ const CSS = `
 .par-draw .mk{pointer-events:none}.par-draw .par-tools{display:none!important}
 .par-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 `;
-// v40 : mêmes couleurs que les trajets de la journée (gris de l'itinéraire, couleur du tampon une fois visité)
-const css = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
-const color = done => done ? css('--stamp', '#6338B0') : css('--route', '#8A93AB');
+// v43 : tracé et badges à la couleur de la journée affichée, donnée par app.js
+const tint = (el, col) => { el.classList.add('jour'); el.style.setProperty('--c', col); return el; };
 
 const sum = (pts, dist) => { let n = 0; for (let i = 1; i < pts.length; i++) n += dist(pts[i - 1], pts[i]); return n; };
 
@@ -50,11 +49,11 @@ export function installParcours(X){
   /* ---- carte ---- */
   let draft = null, tap = null; // { id, name, pts } pendant le dessin ; tap : le geste attendu
   let preview = null; // { id, day } : parcours d'une idée ou suggestion, montré sur la journée affichée
-  function draw(E, lines, p, num, onclick){
+  function draw(E, lines, p, num, col){
     const x = of(p); if (!x) return null;
     const off = p.status === 'skipped', done = p.status === 'visited';
-    if (!off) lines.push({ coords: x.line, color: color(done), width: 4, dash: !x.route });
-    const mk = (cls, t, q) => E.marker(markerEl('par ' + cls + (done ? ' v' : '') + (off ? ' off' : ''), num + ' ' + t, () => openEnd(p, t, q), num + '. ' + p.name + ' · ' + t.toLowerCase() + (q.name ? ' : ' + q.name : '')), q);
+    if (!off) lines.push({ coords: x.line, color: col, width: done ? 5 : 4, opacity: done ? 1 : 0.7, dash: !x.route });
+    const mk = (cls, t, q) => E.marker(tint(markerEl('par ' + cls + (done ? ' v' : '') + (off ? ' off' : ''), num + ' ' + t, () => openEnd(p, t, q), num + '. ' + p.name + ' · ' + t.toLowerCase() + (q.name ? ' : ' + q.name : '')), col), q);
     if (x.loop) mk('dep', 'Départ / arrivée', x.a); else { mk('arr', 'Arrivée', x.b); mk('dep', 'Départ', x.a); }
     return x.line;
   }
@@ -70,13 +69,13 @@ export function installParcours(X){
           h('button', { class: 'btn', type: 'button', onclick: () => { close(); X.openPlace(p.id); } }, 'Fiche de l’étape'))),
       h('div', { style: 'height:10px' })));
   }
-  function drawDraft(E, lines){
-    if (preview){ const p = live(preview.id); if (!p || preview.day !== currentDay() || (p.day === preview.day && p.status !== 'suggested')) preview = null; else draw(E, lines, p, '★', () => X.openPlace(p.id)); }
+  function drawDraft(E, lines, col){
+    if (preview){ const p = live(preview.id); if (!p || preview.day !== currentDay() || (p.day === preview.day && p.status !== 'suggested')) preview = null; else draw(E, lines, p, '★', col); }
     if (draft && M.placing !== tap) draft = null; // un autre placement a pris la main
     look();
     if (!draft) return;
-    draft.pts.forEach((q, i) => E.marker(markerEl('par ' + (i === 0 ? 'dep' : i === draft.pts.length - 1 ? 'arr' : 'pass'), i === 0 ? 'Départ' : String(i + 1), () => {}, 'Point ' + (i + 1)), q));
-    if (draft.pts.length > 1) lines.push({ coords: draft.pts.map(q => [q.lng, q.lat]), color: color(false), width: 4, dash: true });
+    draft.pts.forEach((q, i) => E.marker(tint(markerEl('par ' + (i === 0 ? 'dep' : i === draft.pts.length - 1 ? 'arr' : 'pass'), i === 0 ? 'Départ' : String(i + 1), () => {}, 'Point ' + (i + 1)), col), q));
+    if (draft.pts.length > 1) lines.push({ coords: draft.pts.map(q => [q.lng, q.lat]), color: col, width: 4, dash: true });
   }
   function show(p, close){
     if (close) close();

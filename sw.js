@@ -1,5 +1,5 @@
 // Service worker Tabi : appli disponible hors ligne, fond de carte mis en cache au fil de l'usage.
-const SHELL = 'tabi-shell-v42';
+const SHELL = 'tabi-shell-v43';
 const TILES = 'tabi-tiles-v1';
 const MAPMETA = 'tabi-mapmeta-v1';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'lieux.js', 'frise.js', 'yamato.js', 'agences.js', 'guide.js', 'listes.js', 'pratique.js', 'depart.js', 'parcours.js', 'routes.js', 'drive.js', 'store.js', 'icons.js', 'config.js', 'manifest.webmanifest', 'drive-readme.md',

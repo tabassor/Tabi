@@ -724,8 +724,9 @@ function updateMap(){
   const pts = seq.filter(hasPos), way = route.filter(hasPos);
   const ps = seq.filter(p => !p.anchor);
   const ideas = M.showIdeas ? placesOf(null).filter(hasPos) : [];
-  const css = getComputedStyle(document.documentElement); const col = n => css.getPropertyValue(n).trim();
-  const cRoute = col('--route') || '#8A93AB', cStamp = col('--stamp') || '#6338B0';
+  // v43 : étapes et trajets à la couleur de la journée (déjà fait : trait plein plus épais ; à venir : plus léger)
+  const cDay = dayColor(dayIdx(day));
+  const mkDay = el => { el.classList.add('jour'); el.style.setProperty('--c', cDay); return el; };
   // idées (et suggestions de Claude pour ce jour) : repère à l'icône de leur catégorie
   for (const p of ideas) E.marker(markerEl('i k-' + kindKey(p.kind), kindIcon(kindKey(p.kind)), () => openPlace(p.id), 'Idée · ' + (KINDS[p.kind] || 'Autre') + ' : ' + p.name), p);
   if (M.showIdeas) for (const p of all('place').filter(x => x.status === 'suggested' && x.day === day && hasPos(x)))
@@ -736,19 +737,19 @@ function updateMap(){
   const lines = [], parc = [];
   pts.forEach(p => {
     const i = ps.indexOf(p);
-    const c = PC && !p.anchor && !p.ev ? safe(() => PC.draw(E, lines, p, i + 1, () => openPlace(p.id)), 'parcours') : null;
+    const c = PC && !p.anchor && !p.ev ? safe(() => PC.draw(E, lines, p, i + 1, cDay), 'parcours') : null;
     if (Array.isArray(c)){ parc.push(...c); return; }
-    E.marker(p.anchor ? (() => { const el = markerEl('h', 'H', () => openBooking(p.bookingId), p.name); const c = dayColor(dayIdx(day)); el.style.background = c; el.style.borderColor = c; el.style.color = '#fff'; return el; })()
-      : p.ev ? markerEl('e', String(i + 1), () => openBooking(p.bookingId), (i + 1) + '. ' + (p.time ? p.time + ' ' : '') + p.name)
-      : markerEl((p.status === 'visited' ? 'v' : '') + (p.status === 'skipped' ? ' s' : ''), String(i + 1), () => openPlace(p.id), (i + 1) + '. ' + p.name), p);
+    E.marker(p.anchor ? (() => { const el = markerEl('h', 'H', () => openBooking(p.bookingId), p.name); el.style.background = cDay; el.style.borderColor = cDay; el.style.color = '#fff'; return el; })()
+      : p.ev ? mkDay(markerEl('e', String(i + 1), () => openBooking(p.bookingId), (i + 1) + '. ' + (p.time ? p.time + ' ' : '') + p.name))
+      : mkDay(markerEl((p.status === 'visited' ? 'v' : '') + (p.status === 'skipped' ? ' s' : ''), String(i + 1), () => openPlace(p.id), (i + 1) + '. ' + p.name)), p);
   });
   // tracés de la journée : tracé à pied réel quand il est calculé, sinon ligne droite pointillée
   for (let j = 1; j < way.length; j++){
     const a = way[j - 1], b = way[j]; const g = legInfo(a, b);
     const done = (a.anchor || a.status === 'visited') && !b.anchor && b.status === 'visited';
     const walk = g.eff === 'walk' && g.route; const nr = g.eff === 'transit' && navChosen(g);
-    if (nr && nr.shapes.length) nr.shapes.forEach(sh => lines.push({ coords: sh.coords, color: sh.color || '#0F7C8F', width: 4 }));
-    else lines.push({ coords: walk ? shapeCoords(g.route) : [[g.a.lng, g.a.lat], [g.b.lng, g.b.lat]], color: done ? cStamp : cRoute, width: walk || done ? 4 : 3, dash: !walk && !done });
+    if (nr && nr.shapes.length) nr.shapes.forEach(sh => lines.push({ coords: sh.coords, color: cDay, width: done ? 5 : 4, opacity: done ? 1 : 0.7 }));
+    else lines.push({ coords: walk ? shapeCoords(g.route) : [[g.a.lng, g.a.lat], [g.b.lng, g.b.lat]], color: cDay, width: done ? 5 : walk ? 4 : 3, opacity: done ? 1 : 0.7, dash: !walk && !done });
   }
   // trajet mis en avant (fiche trajet)
   const F = M.focus && legFromId(M.focus, day);
@@ -760,7 +761,7 @@ function updateMap(){
     if (g.eff !== 'walk' && g.L && g.L.lastMile && g.L.lastMile.route) fl.push(shapeCoords(g.L.lastMile.route));
     { const nr = g.eff === 'transit' && navChosen(g); if (nr) nr.shapes.forEach(sh => { lines.push({ coords: sh.coords, color: sh.color || '#0F7C8F', width: 6, casing: true }); focusCoords.push(...sh.coords); });
       if (nr) nr.secs.filter(x => x.t === 'p' && x.gate && hasPos(x)).forEach(x => E.marker(markerEl('ent', x.gate.replace(/^(Exit|出口)\s*/i, '').slice(0, 4) || 'M', () => toast(x.name + ' · ' + x.gate), x.name + ' · ' + x.gate), x)); }
-    fl.forEach(c => { lines.push({ coords: c, color: cStamp, width: 5, casing: true }); focusCoords.push(...c); });
+    fl.forEach(c => { lines.push({ coords: c, color: cDay, width: 5, casing: true }); focusCoords.push(...c); });
     if (g.eff === 'walk'){
       g.via.forEach((v, k) => E.marker(markerEl('via', String.fromCharCode(97 + k), () => openLeg(F.a, F.b), 'Étape : ' + v.name), v));
       if (g.style === 'promenade' && g.L && g.L.pois) for (const p of g.L.pois) if (!g.via.some(v => v.id === p.id)) E.marker(markerEl('poi', '★', () => openPoi(F.a, F.b, p), p.cat + ' : ' + p.name), p);
@@ -770,7 +771,7 @@ function updateMap(){
       M.banner.hidden = false;
     }
   } else if (!M.placing) M.banner.hidden = true;
-  if (PC) safe(() => PC.drawDraft(E, lines), 'parcours');
+  if (PC) safe(() => PC.drawDraft(E, lines, cDay), 'parcours');
   E.lines(lines);
   // cadrage : seulement quand la journée, le trajet affiché ou le moteur change
   const sig = M.kind + '|' + day + '|' + (F ? M.focus : '') + '|' + pts.length + '|' + parc.length;
