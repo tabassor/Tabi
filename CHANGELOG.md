@@ -2,6 +2,11 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v44 · contrat v12 — 24/12/2026
+- Fiche d'une étape tamponnée : bouton « Modifier l'heure du tampon » (date et heure). Une heure à venir est refusée ; l'heure prévue de l'étape et l'auteur du tampon ne changent pas.
+- L'ordre des Souvenirs suit l'heure corrigée. La visite créée par le tampon dans la bibliothèque de lieux aussi, sauf si son heure a été changée à la main.
+- Rien de nouveau dans les données : `visitedAt` existait déjà, contrat inchangé (v12).
+
 ## v43 · contrat v12 — 24/12/2026
 - Carte de la journée : repères des étapes, trajets et parcours à la couleur de la journée. Avant, les repères et les trajets faits étaient à la couleur d'accent (sarcelle depuis le 31/10), les trajets à venir en gris.
 - Trajet fait : trait plein plus épais ; à venir : plus léger ; pas encore calculé : pointillé. Les couleurs officielles des lignes de métro restent visibles en ouvrant un trajet.

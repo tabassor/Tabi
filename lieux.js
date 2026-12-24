@@ -102,6 +102,11 @@ export function installLieux(X){
     if (visitesOf(p.lieuId).some(v => v.date === date)) return;
     await createVisite(p.lieuId, { date, time: fmtTime(new Date().toISOString()), stepId: p.id });
   }
+  // Heure du tampon corrigée : la visite créée par ce tampon suit, sauf si son heure a été changée à la main.
+  async function onStepRetimed(p, time){
+    const v = visitesOf(p.lieuId).find(v => v.stepId === p.id);
+    if (v && p.visitedAt && v.time === fmtTime(p.visitedAt)) await save({ id: v.id, time });
+  }
   async function onStepUnstamped(p){
     if (!p.lieuId) return;
     const v = visitesOf(p.lieuId).find(v => v.stepId === p.id);
@@ -792,6 +797,6 @@ export function installLieux(X){
       h('div', { style: 'height:8px' })), true);
   }
 
-  return { viewLieux, updateLibMap, nearPanel, dayMarkers, placeSection, openLieu, openScanner, onStepStamped, onStepUnstamped, createFromForm, dupsAt, merge, createVisite,
+  return { viewLieux, updateLibMap, nearPanel, dayMarkers, placeSection, openLieu, openScanner, onStepStamped, onStepRetimed, onStepUnstamped, createFromForm, dupsAt, merge, createVisite,
     resolve, lieux, visitesOf, statusOf, setMode: m => { F.mode = m; keepF(); }, renderCard, newCode };
 }

@@ -1155,6 +1155,42 @@ async function toggleVisit(p){
   if (p.lieuId) await (v ? L.onStepUnstamped(p) : L.onStepStamped(p));
 }
 
+// v44 : corriger la date et l'heure d'un tampon (posé en retard ou par erreur). L'heure prévue et l'auteur du tampon ne changent pas.
+function askStampTime(id){
+  const p = live(id); if (!p || p.status !== 'visited') return;
+  const old = p.visitedAt ? new Date(p.visitedAt) : null;
+  let day = old ? isoDay(old) : p.day || todayIso(), time = old ? fmtTime(p.visitedAt) : p.time || '';
+  const day0 = day, time0 = time;
+  openSheet(close => {
+    const warn = h('div', { class: 'banner warn small', role: 'alert', style: 'display:none' });
+    const say = t => { warn.textContent = t; warn.style.display = t ? '' : 'none'; };
+    const back = () => { close(true); openPlace(id); };
+    const f = h('form', { class: 'sec', novalidate: true, onsubmit: async e => {
+      e.preventDefault();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time)) return say('Choisis une date et une heure.');
+      if (old && day === day0 && time === time0) return back();
+      const at = parseDay(day); at.setHours(...time.split(':').map(Number), 0, 0);
+      if (at > new Date()) return say('Cette heure n’est pas encore passée.');
+      const cur = live(id); // le tampon a pu être retiré entre-temps sur un autre téléphone
+      if (!cur || cur.status !== 'visited'){ close(true); toast('Ce tampon a été retiré entre-temps.'); return; }
+      close(true);
+      await save({ id, visitedAt: at.toISOString() }, 'Tampon corrigé · ' + (day === cur.day ? '' : fmtDay(day) + ' ') + time);
+      if (cur.lieuId) await L.onStepRetimed(cur, time);
+      openPlace(id);
+    } },
+      h('div', null, 'Heure réelle du passage : « ', h('b', null, p.name), ' ».'),
+      h('div', { class: 'grid2' },
+        h('label', { class: 'f' }, 'Date', h('input', { type: 'date', id: 'st-day', value: day, max: todayIso(), oninput: e => { day = e.target.value; say(''); } })),
+        h('label', { class: 'f' }, 'Heure', h('input', { type: 'time', id: 'st-time', value: time, oninput: e => { time = e.target.value; say(''); } }))),
+      p.time ? h('div', { class: 'muted small' }, 'L’heure prévue de l’étape (' + p.time + ') ne change pas.') : null,
+      warn,
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer'),
+        h('button', { class: 'btn', type: 'button', onclick: back }, 'Annuler')));
+    return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Heure du tampon de ' + p.name },
+      sheetHead('Heure du tampon', close), f, h('div', { style: 'height:8px' }));
+  }, true);
+}
+
 /* ---- Réordonner les lieux d'une journée (glisser-déposer) ---- */
 let drag = null;
 function startDrag(e, id){
@@ -1935,6 +1971,7 @@ function openPlace(id, opts){
         isNewYear(p.day) && NY_KINDS.has(p.kind) && !linked.length ? h('div', { class: 'banner warn small' }, 'Nouvel An : beaucoup de lieux ferment ou réduisent leurs horaires du 29/12 au 3/01. Vérifie avant d’y aller.') : null,
         h('div', { class: 'row' },
           h('button', { class: 'btn' + (p.status === 'visited' ? '' : ' primary'), type: 'button', onclick: () => toggleVisit(p) }, p.status === 'visited' ? 'Retirer le tampon' : 'Tamponner : visité'),
+          p.status === 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => askStampTime(id) }, 'Modifier l’heure du tampon') : null,
           p.status !== 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => save({ id, status: p.status === 'skipped' ? 'planned' : 'skipped' }) }, p.status === 'skipped' ? 'Remettre au programme' : 'Pas fait') : null,
           h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, PC && PC.of(p) ? 'Google Maps : départ' : 'Google Maps'),
           addrButton(addrInfo(p, linked[0])),

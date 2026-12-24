@@ -20,7 +20,7 @@ export function installGuide(X){
       tip: 'Introuvable ? Colle le lien « Partager » de Google Maps, ou « Placer sur la carte ». « Idée (sans date) » le garde sous le coude. Coche « Le suggérer aux autres » pour leur laisser la décision.',
       show: { view: 'jour', text: 'Ajouter un lieu' } },
     { icon: 'jour', title: 'Tamponner une étape',
-      text: 'Une fois sur place, touche le rond devant l’étape : un sceau 済 se pose avec l’heure. Les étapes tamponnées remplissent les Souvenirs.',
+      text: 'Une fois sur place, touche le rond devant l’étape : un sceau 済 se pose avec l’heure. Les étapes tamponnées remplissent les Souvenirs. Tampon posé en retard ? Ouvre l’étape, puis « Modifier l’heure du tampon ».',
       tip: 'Pour changer l’ordre, fais glisser une étape par sa poignée ⋮⋮. Les étapes avec une heure restent rangées à leur heure.',
       show: { view: 'jour', sel: '.stops button.stamp:not(.trajet):not(.done)' } },
     { icon: 'souvenirs', title: 'Garder ses photos',
