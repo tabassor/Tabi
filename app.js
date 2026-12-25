@@ -33,7 +33,9 @@ const pendingSugg = () => all('place').filter(p => p.status === 'suggested' && !
 let GD = null; // guide « Premiers pas » (guide.js), installé plus bas
 // Listes de départ (listes.js) et note pratique (pratique.js) : chargées à part, chaque appel est protégé.
 // Si l'un de ces modules manque ou plante, il disparaît de l'écran et l'itinéraire s'affiche normalement.
-let LI = null, PR = null, DP = null, PC = null; // DP : heures de départ (depart.js) ; PC : étapes « parcours » (parcours.js)
+let LI = null, PR = null, DP = null, PC = null, TJ = null; // DP : heures de départ (depart.js) ; PC : étapes « parcours » (parcours.js) ; TJ : étapes « transport » (trajet.js)
+// v45 : module qui dessine une étape étendue (un départ et une arrivée), ou null pour un simple point
+const trk = p => TJ && safe(() => TJ.of(p), 'trajet') ? TJ : PC && safe(() => PC.of(p), 'parcours') ? PC : null;
 const safe = (f, where) => { try { return f(); } catch (e){ console.warn('Tabi module ' + (where || ''), e); return null; } };
 function toast(msg){ const r = $('#toastRoot'); r.replaceChildren(h('div', { class: 'toast', role: 'status' }, msg)); clearTimeout(toast.t); toast.t = setTimeout(() => r.replaceChildren(), 3400); }
 const pad2 = n => String(n).padStart(2, '0');
@@ -375,6 +377,7 @@ function renderAll(){
   if (GD) GD.maybeAuto();
   if (DP) safe(() => DP.kick(), 'depart');
   if (PC) safe(() => PC.kick(), 'parcours');
+  if (TJ) safe(() => TJ.kick(), 'trajet');
 }
 
 /* ---- dérivés ---- */
@@ -737,7 +740,7 @@ function updateMap(){
   const lines = [], parc = [];
   pts.forEach(p => {
     const i = ps.indexOf(p);
-    const c = PC && !p.anchor && !p.ev ? safe(() => PC.draw(E, lines, p, i + 1, cDay), 'parcours') : null;
+    const T = trk(p), c = T ? safe(() => T.draw(E, lines, p, i + 1, cDay), 'parcours') : null;
     if (Array.isArray(c)){ parc.push(...c); return; }
     E.marker(p.anchor ? (() => { const el = markerEl('h', 'H', () => openBooking(p.bookingId), p.name); el.style.background = cDay; el.style.borderColor = cDay; el.style.color = '#fff'; return el; })()
       : p.ev ? mkDay(markerEl('e', String(i + 1), () => openBooking(p.bookingId), (i + 1) + '. ' + (p.time ? p.time + ' ' : '') + p.name))
@@ -772,6 +775,7 @@ function updateMap(){
     }
   } else if (!M.placing) M.banner.hidden = true;
   if (PC) safe(() => PC.drawDraft(E, lines, cDay), 'parcours');
+  if (TJ) safe(() => TJ.drawPreview(E, lines, cDay), 'trajet');
   E.lines(lines);
   // cadrage : seulement quand la journée, le trajet affiché ou le moteur change
   const sig = M.kind + '|' + day + '|' + (F ? M.focus : '') + '|' + pts.length + '|' + parc.length;
@@ -1016,7 +1020,7 @@ function updateOverview(){
     const placed = ps.filter(hasPos);
     placed.forEach(p => {
       fit.push([p.lng, p.lat]);
-      const pc = PC && safe(() => PC.of(p), 'parcours'); if (pc && pc.line){ lines.push({ coords: pc.line, color: col, width: 3, opacity: 0.85 }); fit.push(...pc.line); }
+      const T = trk(p), pc = T && safe(() => T.of(p), 'parcours'); if (pc && pc.line){ lines.push({ coords: pc.line, color: col, width: 3, opacity: 0.85 }); fit.push(...pc.line); }
       const el = h('button', { class: 'dot' + (p.status === 'visited' ? ' v' : ''), type: 'button', title: 'J' + (i + 1) + ' · ' + p.name, 'aria-label': 'J' + (i + 1) + ' · ' + p.name, onclick: e => { e.stopPropagation(); goDay(d); } });
       el.style.setProperty('--c', col);
       E.marker(el, p);
@@ -1114,7 +1118,7 @@ function stopRow(p, i, from){
     h('button', { class: 'stamp' + (p.kind === 'transport' ? ' trajet' : '') + (st === 'visited' ? ' done' : '') + (st === 'skipped' ? ' skip' : '') + (justStamped === p.id ? ' press' : ''), type: 'button', 'aria-label': st === 'visited' ? 'Retirer le tampon' : 'Tamponner : visité', onclick: () => toggleVisit(p) },
       st === 'visited' ? [h('b', { class: 'hk' }, '済'), p.visitedAt ? h('span', { class: 'hk-t' }, fmtTime(p.visitedAt)) : null] : String(i + 1).padStart(2, '0')),
     h('div', { class: 'body', onclick: () => openPlace(p.id), role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter') openPlace(p.id); } },
-      h('div', { class: 'name' }, p.time ? h('span', { class: 'mono muted', style: 'font-weight:600;margin-right:6px' }, p.time) : null, p.name),
+      h('div', { class: 'name' }, into(p).time ? h('span', { class: 'mono muted', style: 'font-weight:600;margin-right:6px' }, into(p).time) : null, p.name),
       h('div', { class: 'meta' }, kindChip(p.kind),
         linked.length || p.booking === 'done' ? h('span', { class: 'chip solid' }, 'Réservé')
           : p.booking === 'todo' ? h('span', { class: 'chip warn' }, 'À réserver')
@@ -1127,7 +1131,7 @@ function stopRow(p, i, from){
         p.tabelogScore ? h('span', { class: 'chip k-resto', title: 'Note Tabelog' }, '食べログ ' + p.tabelogScore) : null,
         nn ? h('span', { class: 'muted small' }, nn + ' note' + (nn > 1 ? 's' : '')) : null,
         p._pending ? h('span', { class: 'muted small' }, '· non synchronisé') : null),
-      PC ? safe(() => PC.chip(p), 'parcours') : null,
+      trk(p) ? safe(() => trk(p).chip(p), 'parcours') : null,
       PR ? safe(() => PR.cardBlock({ placeId: p.id }), 'pratique') : null),
     from && hasPos(from) && hasPos(p) ? h('a', { class: 'btn ghost', href: legUrlFor(from, p), target: '_blank', rel: 'noopener', 'aria-label': 'Google Maps vers ' + p.name }, 'Y aller')
       : h('a', { class: 'btn ghost', href: placeUrl(p), target: '_blank', rel: 'noopener' }, 'Maps'));
@@ -1322,8 +1326,9 @@ const walkMax = () => (trip() && trip().walkMax) || 20;
 const GM = { walk: 'walking', transit: 'transit', taxi: 'driving' };
 const MODES = { walk: 'À pied', transit: 'Transports', taxi: 'Taxi' };
 // v39 : une étape « parcours » (parcours.js) se rejoint par son départ et se quitte par son arrivée.
-const outOf = p => (PC && safe(() => PC.exit(p), 'parcours')) || p;
-const into = p => (PC && safe(() => PC.entry(p), 'parcours')) || p;
+// v45 : une étape « transport » aussi, à son heure de départ et à son heure d'arrivée (trajet.js).
+const outOf = p => (trk(p) && safe(() => trk(p).exit(p), 'parcours')) || p;
+const into = p => (trk(p) && safe(() => trk(p).entry(p), 'parcours')) || p;
 function legInfo(a, b){
   a = outOf(a); b = into(b);
   const L = S.items.get(legId(a, b)) || null;
@@ -1378,6 +1383,8 @@ function departLine(g){
   if (d.none) return h('span', { class: 'dep wait' }, 'Heure de départ inconnue : aucun trajet trouvé');
   if (d.ride) return h('span', { class: 'dep' }, 'Départ ', h('b', null, d.dep));
   const late = d.stay != null && d.stay < 0;
+  if (d.conn) return h('span', { class: 'dep' + (d.tight ? (late ? ' bad' : ' warn') : '') }, 'Partir à ', h('b', null, (d.approx ? '≈ ' : '') + d.dep),
+    d.tight ? h('span', { class: 'dep-alert' }, d.conn === 'stop' ? 'Arrivée ' + durTxt(-d.stay) + ' après l’heure prévue (taxi non compté)' : late ? 'Correspondance intenable : il manque ' + durTxt(-d.stay) : 'Correspondance courte : ' + durTxt(d.stay) + ' de marge') : null);
   return h('span', { class: 'dep' + (d.tight ? (late ? ' bad' : ' warn') : '') }, 'Partir à ', h('b', null, (d.approx ? '≈ ' : '') + d.dep),
     d.tight ? h('span', { class: 'dep-alert' }, late ? 'Intenable : il faudrait partir ' + durTxt(-d.stay) + ' avant l’heure de cette étape' : 'Serré : ' + durTxt(d.stay) + ' sur place') : null);
 }
@@ -1973,13 +1980,13 @@ function openPlace(id, opts){
           h('button', { class: 'btn' + (p.status === 'visited' ? '' : ' primary'), type: 'button', onclick: () => toggleVisit(p) }, p.status === 'visited' ? 'Retirer le tampon' : 'Tamponner : visité'),
           p.status === 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => askStampTime(id) }, 'Modifier l’heure du tampon') : null,
           p.status !== 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => save({ id, status: p.status === 'skipped' ? 'planned' : 'skipped' }) }, p.status === 'skipped' ? 'Remettre au programme' : 'Pas fait') : null,
-          h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, PC && PC.of(p) ? 'Google Maps : départ' : 'Google Maps'),
+          h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, trk(p) ? 'Google Maps : départ' : 'Google Maps'),
           addrButton(addrInfo(p, linked[0])),
           p.status !== 'suggested' ? YM.button({ placeId: id }) : null,
           p.kind === 'resto' || p.kind === 'cafe' || p.tabelogUrl ? h('a', { class: 'btn', href: tabelogUrl(p), target: '_blank', rel: 'noopener' }, 'Tabelog' + (p.tabelogScore ? ' · ' + p.tabelogScore : '')) : null,
-          num(p.lat) != null && M.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { if (PC && PC.of(p)) return PC.show(p, close); close(); if (S.view !== 'jour'){ S.view = 'jour'; renderAll(); } M.eng && M.eng.fly(p, 16); M.el.scrollIntoView({ block: 'center' }); } }, 'Voir sur la carte') : null),
+          num(p.lat) != null && M.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { if (trk(p)) return trk(p).show(p, close); close(); if (S.view !== 'jour'){ S.view = 'jour'; renderAll(); } M.eng && M.eng.fly(p, 16); M.el.scrollIntoView({ block: 'center' }); } }, 'Voir sur la carte') : null),
         safe(() => nearBox('place:' + id, p, linked[0]), 'proximite')),
-      PC ? safe(() => PC.section(p, close), 'parcours') : null,
+      TJ && (trk(p) === TJ || (p.kind === 'transport' && !trk(p))) ? safe(() => TJ.section(p, close), 'trajet') : PC ? safe(() => PC.section(p, close), 'parcours') : null,
       PR && p.status !== 'suggested' ? safe(() => PR.section({ placeId: id }), 'pratique') : null,
       h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Photos'),
         photos.length ? thumbs(photos) : h('span', { class: 'muted' }, 'Pas encore de photo.'),
@@ -2679,6 +2686,8 @@ import('./depart.js').then(m => { DP = m.installDepart({ outOf, into, S, live, b
   .catch(e => console.warn('Tabi départ', e));
 import('./parcours.js').then(m => { PC = m.installParcours({ h, S, M, live, all, save, removeItem, toast, meName, walkRoute, shapeCoords, dist, fmtDist, markerEl, startPlacing, updateMap, renderAll, currentDay, schedule, openPlace, openSheet, sheetHead }); M.sig = ''; renderAll(); })
   .catch(e => console.warn('Tabi parcours', e));
+import('./trajet.js').then(m => { TJ = m.installTrajet({ h, S, M, live, all, bookings, save, removeItem, toast, meName, markerEl, updateMap, renderAll, currentDay, todayIso, schedule, openPlace, openSheet, sheetHead, geoSearch, geoResolve, durTxt, navKey, navUsage, navQuota, bumpNav, navitimeRoutes }); M.sig = ''; renderAll(); })
+  .catch(e => console.warn('Tabi trajet', e));
 import('./listes.js').then(m => { LI = m.installListes({ h, S, all, live, save, toast, uid, meName, trip, todayIso, fmtDay, fmtTime, isoDay, openSheet, sheetHead, LS, syncNow }); renderAll(); })
   .catch(e => console.warn('Tabi listes', e));
 import('./pratique.js').then(m => { PR = m.installPratique({ h, S, all, live, save, toast, meName, openSheet, sheetHead, addMediaFile, mediaUrl, fmtDay, fmtTime, isoDay }); renderAll(); })

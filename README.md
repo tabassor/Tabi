@@ -41,6 +41,8 @@ Champs techniques non décrits là-bas (gérés par l'appli uniquement) :
 
 **Étape « parcours » (v39, `parcours.js`)** : une étape peut être un parcours (rue, promenade, illuminations). Il est dessiné en entier sur la carte, avec « Départ » et « Arrivée » ; le trajet d'avant mène au départ, celui d'après part de l'arrivée. Fiche de l'étape → Parcours → « Dessiner un parcours » : toucher la carte point par point, puis Terminer (ou Revenir au départ pour une boucle). Le tracé dans les rues est calculé par Valhalla (OSRM en secours) et gardé hors ligne ; en attendant, ou s'il est aberrant, la ligne dessinée est affichée. Chaque bout a sa propre balise Google Maps (toucher le badge). Données : type `parcours`, contrats v10 et v11.
 
+**Étape « transport » (v45, `trajet.js`)** : départ et arrivée ont chacun leur lieu et leur heure, dans la journée et sur la carte, avec la ligne suivie. Le trajet d'avant mène au départ, celui d'après part de l'arrivée. Fiche de l'étape → Trajet → « Indiquer l'arrivée ». Tracé déposé par Claude (données ferroviaires publiques japonaises, OpenStreetMap pour les bus), sinon NAVITIME, sinon trait direct. Données : type `trajet`, contrat v13.
+
 ## Fonctions ajoutées (v20)
 
 - **À suivre** (onglet Résas) : échéances, points en attente, sommes à régler sur place par jour, heures d'arrivée aux hôtels ; pastille sur l'onglet (tâches ouvertes + échéances à 14 jours). Rappel des sommes du jour dans la journée et l'itinéraire.

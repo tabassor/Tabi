@@ -5,6 +5,7 @@
 export const MARGIN = 5;            // minutes d'avance visées à l'arrivée
 export const MARGIN_TRAIN = 10;     // avance visée avant un train, un bus ou un avion
 export const WALK_SURE = 10;        // en dessous, on marche sans interroger les transports
+const CONN_MIN = 10;                // marge en dessous de laquelle une correspondance est signalée (v45)
 const STAY_MIN = 20;                // moins que ça sur place : signalé
 const QUOTA_KEEP = 60;              // requêtes NAVITIME gardées pour les recherches à la main
 
@@ -44,7 +45,8 @@ export function installDepart(X){
   const near = (p, q) => !!q && typeof q.lat === 'number' && typeof q.lng === 'number' && dist(p, q) <= 200;
 
   // Étape qui est elle-même un trajet réservé (train, bus, vol) : on part à l'heure du billet.
-  const isRide = a => !a.anchor && a.kind === 'transport' && toMin(a.time) != null &&
+  // v45 : `_off` = descendu du train ou du bus (trajet.js), l'heure est celle de l'arrivée et le trajet suivant se calcule normalement.
+  const isRide = a => !a._off && !a.anchor && a.kind === 'transport' && toMin(a.time) != null &&
     (a.booking === 'done' || bookings().some(b => b.placeId === a.id && b.kind === 'transport' && !b.cancelled));
   const targetOf = b => b.anchor ? null : toMin(b.time);
   const claude = (a, b, target) => {
@@ -97,6 +99,14 @@ export function installDepart(X){
     if (pending && !noKey) return { pending: true, mode: null, target: b.time };
     const best = decide({ target, margin, walkMin, transit, mode: noKey ? 'walk' : g.chosen });
     if (!best) return { none: true, mode: 'transit', target: b.time };
+    if (a._off && toMin(a.time) != null){
+      const t0 = toMin(a.time), fixed = best.mode === 'transit' && (src === 'claude' || src === 'choix'); // horaire précis : il faut l'attraper
+      const slack = fixed ? before(t0, toMin(best.dep)) : before(t0, target) - best.min;
+      // la marge visée ne fait pas partir avant d'être arrivé
+      const early = !fixed && before(toMin(best.dep), target) > before(t0, target) ? { dep: toHM(t0), arr: toHM(t0 + best.min) } : null;
+      return { ...best, ...early, target: b.time, src: best.mode === 'walk' ? 'marche' : src, walkMin, transit, walkOnly: noKey, conn: b._pt || isRide(b) ? 'ride' : 'stop', stay: slack, tight: slack < (b._pt || isRide(b) ? CONN_MIN : 0),
+        approx: best.mode === 'walk' ? !g.route && !(c && c.walk) : src === 'navitime' || src === 'provisoire' };
+    }
     const stay = !a.anchor && toMin(a.time) != null ? toMin(best.dep) - toMin(a.time) : null;
     return { ...best, target: b.time, src: best.mode === 'walk' ? 'marche' : src, walkMin, transit, walkOnly: noKey,
       approx: best.mode === 'walk' ? !g.route && !(c && c.walk) : src === 'navitime' || src === 'provisoire',
@@ -189,7 +199,7 @@ export function installDepart(X){
     if (day !== todayIso()) return null;
     const { route } = daySeq(day), now = nowMin();
     for (let i = 1; i < route.length; i++){
-      const a = route[i - 1], b = route[i], target = targetOf(b);
+      const a = X.outOf(route[i - 1]), b = X.into(route[i]), target = targetOf(b);
       if (b.status === 'visited' || target == null || target < now) continue;
       const d = legInfo(a, b).go; if (!d || !d.dep) return null;
       return { a, b, d, late: toMin(d.dep) < now };

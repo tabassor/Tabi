@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v45 · contrat v13 — 25/12/2026
+- Étape « transport » (train, bus…) : lieu et heure de départ et d'arrivée distincts, affichés dans la journée et sur la carte ; la ligne suivie est dessinée à la couleur de la journée (`trajet.js`).
+- Le trajet précédent mène à la gare de départ, le suivant part de la gare d'arrivée, à l'heure d'arrivée. Une correspondance de moins de 10 min de marge est signalée.
+- Fiche de l'étape : « Indiquer l'arrivée », modifier, retirer, voir le trajet, Google Maps pour chaque bout. Sans tracé déposé, l'appli le demande une fois à NAVITIME ; à défaut, trait direct pointillé.
+- Contrat v13 (ajout seul) : type `trajet`, règle 12 pour Claude. Les données v12 restent lues sans changement.
+
 ## v44 · contrat v12 — 24/12/2026
 - Fiche d'une étape tamponnée : bouton « Modifier l'heure du tampon » (date et heure). Une heure à venir est refusée ; l'heure prévue de l'étape et l'auteur du tampon ne changent pas.
 - L'ordre des Souvenirs suit l'heure corrigée. La visite créée par le tampon dans la bibliothèque de lieux aussi, sauf si son heure a été changée à la main.

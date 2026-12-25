@@ -1,4 +1,4 @@
-<!-- tabi-readme v12 -->
+<!-- tabi-readme v13 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -36,6 +36,7 @@ Champs communs : `id` (chaîne unique **tous types confondus** : un lieu et sa r
 | `memo` (depuis v8) | note pratique d'une étape, une par étape, id `memo-<id de l'étape>` : `placeId` ou `bookingId`, `text`, `by`, `at` ; ses photos sont des `media` de `role: "pratique"` rattachées par le même `placeId` ou `bookingId` |
 | `depart` (depuis v9) | horaires d'un trajet, déposés par Claude (voir « Trajets et heures de départ ») : `from`, `to`, `day`, `target`, `a`, `b`, `walk`, `transit`, `src`, `at` |
 | `parcours` (depuis v10) | étape qui est un parcours (rue, promenade, illuminations), id `par-<id de l'étape>` : `placeId`, `points`, `route` (tracé calculé par l'appli), `by`, `at` (voir « Étapes parcours ») |
+| `trajet` (depuis v13) | étape qui est un transport (train, bus…), id `traj-<id de l'étape>` : `placeId`, `a` (départ), `b` (arrivée), `ref`, `shapes`, `src`, `by`, `at` (voir « Étapes transport ») |
 | `agences` (depuis v12) | agences Yamato d'un secteur, déposées par Claude (voir « Agences Yamato ») : `service` (`yamato`), `zone`, `at`, `source`, `list` |
 | `leg` (géré par l'appli) | trajet entre deux étapes : ne jamais créer ni modifier |
 
@@ -133,6 +134,21 @@ Quand une étape est une promenade plutôt qu'un point, un élément `parcours` 
 - `route` : `null` à la création ; l'appli calcule le tracé à pied dans les rues et le garde (hors ligne compris). Changer `points` l'invalide.
 - L'étape `place` garde sa position et tout le reste. Retirer le parcours : pierre tombale (`deleted: true`), l'étape redevient un point.
 
+## Étapes « transport » (depuis v13)
+
+Quand une étape est un train, un bus, un bateau, un élément `trajet` donne son départ et son arrivée. L'appli dessine la ligne sur la carte ; le trajet précédent mène au départ, le suivant part de l'arrivée, à l'heure d'arrivée.
+
+```json
+{ "id": "traj-<id de l'étape>", "type": "trajet", "placeId": "<id de l'étape>",
+  "a": { "lat": 35.0, "lng": 139.0, "name": "Gare A", "googlePlaceId": "…" },
+  "b": { "lat": 35.2, "lng": 139.3, "name": "Gare B", "googlePlaceId": "…", "time": "10:10" },
+  "ref": "09:00", "shapes": null, "src": null, "by": "Claude", "at": "2030-01-10T09:00:00.000Z", "updatedAt": "2030-01-10T09:00:00.000Z", "updatedBy": "Claude" }
+```
+
+- `a.time` : heure de départ, seulement si elle diffère de l'heure de l'étape (sinon absente : l'heure de l'étape fait foi). `b.time` : heure d'arrivée. `ref` : heure de départ pour laquelle `b.time` est vraie ; si l'étape change d'heure, l'appli décale l'arrivée d'autant.
+- `shapes` : ligne suivie, liste de polylignes encodées (précision 6), ou `null` : l'appli la cherche alors une fois auprès de NAVITIME, sinon elle trace un trait direct. `src` : source du tracé.
+- Un `trajet` par étape. Le retirer : pierre tombale (`deleted: true`), l'étape redevient un point.
+
 ## Règles pour Claude
 
 1. **Créer, ne pas réécrire.** Claude crée de nouveaux fichiers dans `data/`. Il ne modifie pas les lieux, notes, photos ou trajets existants sans demande explicite.
@@ -150,3 +166,4 @@ Quand une étape est une promenade plutôt qu'un point, un élément `parcours` 
 9. **Géolocalisation** : toute étape, réservation ou lieu créé ou modifié par Claude est géolocalisé par une recherche Google Maps / Places (`coordSource: "google"`, `mapsUrl` avec `query_place_id`). `"estime"` seulement sans adresse précise, et c'est dit dans la note.
 10. **Trajets** : quand Claude crée ou déplace une étape, il calcule le trajet avant et après (le plus rapide entre la marche et les transports en commun, à l'heure prévue, jamais le taxi), vérifie que les heures tiennent, et dépose les éléments `depart` correspondants.
 11. **Parcours** : quand une étape est une promenade, une rue ou un circuit, Claude dépose aussi son `parcours`, départ et arrivée géolocalisés par Google Maps / Places (avec leur `googlePlaceId`) et placés dans le sens le plus logique avec l'étape d'avant et celle d'après. Les éléments `depart` voisins visent ces deux bouts.
+12. **Transports** : quand une étape est un train, un bus ou un bateau, Claude dépose aussi son `trajet` : gares ou arrêts géolocalisés par Google Maps / Places, heures de la réservation ou de l'horaire officiel. Les éléments `depart` voisins visent la gare de départ et partent de la gare d'arrivée.
