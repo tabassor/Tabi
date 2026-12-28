@@ -37,6 +37,8 @@ export function installGuide(X){
       show: { view: 'resa', text: 'Ajouter' } },
     { icon: 'lieux', title: 'Montrer l’adresse au taxi',
       text: 'Dans la fiche d’un lieu ou d’une réservation, « 住所 Carte adresse » affiche l’adresse en japonais en grand, avec la phrase à montrer au chauffeur.' },
+    { icon: 'lieux', title: 'Téléphoner en japonais',
+      text: 'Dans la fiche d’un lieu ou d’une réservation, « 📞 Appeler » prépare les phrases : ouvert, réserver, retard, annuler. Le téléphone traduit, Tabi parle, ou l’accueil de l’hôtel appelle pour toi.' },
     { icon: 'claude', title: 'Claude et les suggestions',
       text: 'Dans l’onglet Claude, choisis une question toute prête ou écris la tienne : Claude s’ouvre avec le contexte de la journée.',
       tip: 'Ses propositions arrivent ici, avec celles de la famille : « Ajouter », « Garder en idée » ou « Ignorer ». Une pastille sur l’onglet compte celles à décider.',

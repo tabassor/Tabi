@@ -96,7 +96,7 @@ La version de l'appli et du contrat de données est affichée en bas de « Voyag
 
 ## Premiers pas (v29)
 
-Code : `guide.js`. Guide en neuf fiches, une à la fois (Précédent, Suivant, points pour sauter), pour Lucie et les filles. « Me montrer » ferme le guide, ouvre l'onglet et fait clignoter le bouton visé (repéré par son texte ; mettre à jour `STEPS` si un libellé change). Ouverture automatique une seule fois par appareil (`localStorage` `tabi.guide.v1`), puis depuis « Voyage et réglages ».
+Code : `guide.js`. Guide en dix fiches, une à la fois (Précédent, Suivant, points pour sauter), pour Lucie et les filles. « Me montrer » ferme le guide, ouvre l'onglet et fait clignoter le bouton visé (repéré par son texte ; mettre à jour `STEPS` si un libellé change). Ouverture automatique une seule fois par appareil (`localStorage` `tabi.guide.v1`), puis depuis « Voyage et réglages ».
 
 ## Suggestions entre nous (v29)
 
@@ -109,6 +109,10 @@ Code : `listes.js`, chargé à part (comme `guide.js`) : s'il manque ou plante, 
 ## Note pratique (v31)
 
 Code : `pratique.js`, chargé à part comme `listes.js`. Texte libre et photos sur n'importe quelle étape (lieu, rendez-vous, hôtel) : place de parking, numéro de chambre, code de consigne, casier aux bains. Affichée sur la carte de l'étape dans la journée (bloc jaune メモ, deux vignettes) ; un toucher ouvre la note avec les photos en grand. Saisie en tête de la fiche du lieu ou de la réservation. Données : `memo` + `media` `role: "pratique"` (contrat v8).
+
+## Appeler (v47)
+
+Code : `appel.js`, chargé à part comme `pratique.js`. Bouton « 📞 Appeler » dans la fiche d'une étape ou d'une réservation. Sans serveur ni clé : Tabi prépare le script (français, anglais, japonais), le téléphone appelle par un lien `tel:` et, s'il sait le faire, interprète l'appel ([Voice Translate du Pixel 10](https://support.google.com/pixelphone/answer/16477051), entre l'anglais et le japonais). Autres modes, au Japon : synthèse vocale `ja-JP` du navigateur, ou écran à montrer à l'accueil. Hors du Japon : script en anglais seulement. L'appel n'est jamais lancé sans un geste. Données : `phone` et `note`, déjà au contrat.
 
 ## Identité graphique (v21)
 

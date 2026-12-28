@@ -33,7 +33,7 @@ const pendingSugg = () => all('place').filter(p => p.status === 'suggested' && !
 let GD = null; // guide « Premiers pas » (guide.js), installé plus bas
 // Listes de départ (listes.js) et note pratique (pratique.js) : chargées à part, chaque appel est protégé.
 // Si l'un de ces modules manque ou plante, il disparaît de l'écran et l'itinéraire s'affiche normalement.
-let LI = null, PR = null, DP = null, PC = null, TJ = null; // DP : heures de départ (depart.js) ; PC : étapes « parcours » (parcours.js) ; TJ : étapes « transport » (trajet.js)
+let LI = null, PR = null, DP = null, PC = null, TJ = null, AP = null; // AP : appels (appel.js) ; DP : heures de départ (depart.js) ; PC : étapes « parcours » (parcours.js) ; TJ : étapes « transport » (trajet.js)
 // v45 : module qui dessine une étape étendue (un départ et une arrivée), ou null pour un simple point
 const trk = p => TJ && safe(() => TJ.of(p), 'trajet') ? TJ : PC && safe(() => PC.of(p), 'parcours') ? PC : null;
 const safe = (f, where) => { try { return f(); } catch (e){ console.warn('Tabi module ' + (where || ''), e); return null; } };
@@ -2085,6 +2085,7 @@ function openPlace(id, opts){
           p.status !== 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => save({ id, status: p.status === 'skipped' ? 'planned' : 'skipped' }) }, p.status === 'skipped' ? 'Remettre au programme' : 'Pas fait') : null,
           h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, trk(p) ? 'Google Maps : départ' : 'Google Maps'),
           addrButton(addrInfo(p, linked[0])),
+          AP ? safe(() => AP.button({ placeId: id, bookingId: linked[0] && linked[0].id }), 'appel') : null,
           p.status !== 'suggested' ? YM.button({ placeId: id }) : null,
           p.kind === 'resto' || p.kind === 'cafe' || p.tabelogUrl ? h('a', { class: 'btn', href: tabelogUrl(p), target: '_blank', rel: 'noopener' }, 'Tabelog' + (p.tabelogScore ? ' · ' + p.tabelogScore : '')) : null,
           num(p.lat) != null && M.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { if (trk(p)) return trk(p).show(p, close); close(); if (S.view !== 'jour'){ S.view = 'jour'; renderAll(); } M.eng && M.eng.fly(p, 16); M.el.scrollIntoView({ block: 'center' }); } }, 'Voir sur la carte') : null),
@@ -2469,6 +2470,7 @@ function openBooking(id){
         h('div', { class: 'row' },
           b.address || place ? h('a', { class: 'btn', href: place ? placeUrl(place) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.address), target: '_blank', rel: 'noopener' }, 'Google Maps') : null,
           addrButton(addrInfo(place, b)),
+          AP && !b.cancelled ? safe(() => AP.button({ bookingId: id }), 'appel') : null,
           !b.cancelled && (b.kind !== 'transport' || b.yamato) ? YM.button({ bookingId: id }) : null,
           b.gmailUrl ? h('a', { class: 'btn', href: b.gmailUrl, target: '_blank', rel: 'noopener' }, 'Ouvrir le mail') : null,
           place ? h('button', { class: 'btn', type: 'button', onclick: () => openPlace(place.id) }, 'Voir le lieu') : null),
@@ -2699,7 +2701,7 @@ function openTripSheet(){
         h('input', { type: 'text', id: 'cfg-gkey', value: gKey(), placeholder: 'Clé Maps Embed API (AIza…)', autocomplete: 'off', style: 'flex:1' }), h('button', { class: 'btn', type: 'submit' }, 'Enregistrer')); return f; })(),
       h('div', { class: 'muted small' }, 'La clé est rangée dans le dossier Drive du voyage, pas dans le code public. Restreinte au site Tabi et aux API Maps Embed, Maps JavaScript et Places (New).')),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Prise en main'),
-      h('div', { class: 'small' }, 'Les fonctions essentielles en neuf fiches, avec un bouton pour te montrer où toucher.'),
+      h('div', { class: 'small' }, 'Les fonctions essentielles en dix fiches, avec un bouton pour te montrer où toucher.'),
       h('div', null, GD ? GD.button() : h('span', { class: 'muted small' }, 'Guide indisponible pour l’instant : recharge l’appli.'))),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Consommation Google et NAVITIME'), ...usagePanel()),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Carte hors ligne'),
@@ -2795,6 +2797,9 @@ import('./listes.js').then(m => { LI = m.installListes({ h, S, all, live, save, 
   .catch(e => console.warn('Tabi listes', e));
 import('./pratique.js').then(m => { PR = m.installPratique({ h, S, all, live, save, toast, meName, openSheet, sheetHead, addMediaFile, mediaUrl, fmtDay, fmtTime, isoDay }); renderAll(); })
   .catch(e => console.warn('Tabi pratique', e));
+import('./appel.js').then(m => { AP = m.installAppel({ h, S, LS, live, save, toast, uid, meName, openSheet, sheetHead, fmtDay, todayIso, placeUrl,
+  isJapan: (p, b) => { const a = safe(() => nearAnchor(p, b), 'appel'); return a ? a.ja : JA_RE.test([p, b].map(x => x ? (x.nameJa || '') + (x.name || x.title || '') : '').join('')) || /^(\+81|0\d{1,4}-)/.test((p && p.phone) || (b && b.phone) || ''); } }); renderAll(); })
+  .catch(e => console.warn('Tabi appel', e));
 
 /* ================= démarrage ================= */
 (async function boot(){

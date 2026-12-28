@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v47 · contrat v14 — 28/12/2026
+- « 📞 Appeler » dans la fiche d'une étape ou d'une réservation (`appel.js`) : script court pour demander si c'est ouvert, réserver, prévenir d'un retard, annuler, ou autre question.
+- Trois façons : le téléphone interprète l'appel (Pixel 10 : Voice Translate, anglais ↔ japonais) ; Tabi dit les phrases en japonais ; l'accueil de l'hôtel appelle à notre place, d'après un écran en japonais.
+- Numéros japonais convertis en +81 ; numéro repris de la note de l'étape s'il y figure ; avertissement pour les 0120, 0800 et 0570.
+- La réponse est gardée dans les notes de l'étape. Rien de nouveau dans les données : contrat inchangé (v14).
+
 ## v46 · contrat v14 — 28/12/2026
 - Synchronisation : « impossible pour le moment » s'affichait alors qu'une autre synchro tournait, au retour de la fenêtre Google. Une seule synchro à la fois, le bouton attend son vrai résultat.
 - Réseau instable : délai maximal et nouveaux essais automatiques avant d'annoncer un échec. Requêtes mortes coupées au retour dans l'appli, connexion Google rechargée si l'appli a été ouverte sans réseau, fenêtre Google fermée sans réponse débloquée.
