@@ -25,6 +25,7 @@ async function tx(store, mode, fn){
 export const idb = {
   get: (store, key) => tx(store, 'readonly', s => s.get(key)),
   put: (store, key, val) => tx(store, 'readwrite', s => s.put(val, key)),
+  putMany: (store, list) => tx(store, 'readwrite', s => { for (const [k, v] of list) s.put(v, k); }),
   del: (store, key) => tx(store, 'readwrite', s => s.delete(key)),
   all: async store => {
     const d = await open();

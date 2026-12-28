@@ -32,8 +32,11 @@ Champs techniques non décrits là-bas (gérés par l'appli uniquement) :
 
 ### Règles de synchronisation
 
+- **Déroulé (v46)** : envoi des modifications (quatre à la fois), réception, puis photos et billets en arrière-plan. La réception ne demande que les fichiers modifiés depuis la dernière fois ; liste complète à l'ouverture, au bouton et toutes les 5 min (elle seule voit un fichier mis à la corbeille dans Drive). Un fichier n'est relu que si son contenu (`md5Checksum`) a changé ; les doublons écartés sont retenus sur l'appareil (`meta/shadow`).
+- **Archives (v46)** : une version remplacée depuis plus d'un jour est déplacée de `data/` vers `archives/`, que l'appli ne lit jamais. Un fichier que Drive refuse de déplacer reste en place, ignoré.
+- **Réseau (v46)** : 20 s au plus par requête, trois essais pour les lectures et mises à jour, un seul pour les créations. Puis « Nouvel essai… » (3, 10, 30 s) ; « Réseau faible » ou « Hors ligne » seulement après deux échecs de suite.
 - **Doublons d'un même élément** (même `id`, même `type`, deux fichiers) : l'appli garde le plus récent (`updatedAt`, puis date de modification Drive) et ignore l'autre, sans le relire tant qu'il ne change pas. C'est ce qui permet à Claude, qui ne peut ni modifier ni supprimer un fichier Drive, de corriger un élément en déposant une nouvelle version.
-- **Pierre tombale** : un élément avec `deleted: true` est masqué partout. Dans l'appli, retirer un point du récap utilise ce mécanisme.
+- **Pierre tombale** : un élément avec `deleted: true` est masqué partout. Dans l'appli, toute suppression utilise ce mécanisme (v46) : Drive ne laisse que le propriétaire d'un fichier le mettre à la corbeille, et une ancienne copie du même élément referait surface.
 - **Même `id`, types différents** : le lieu garde l'id, l'autre élément est renommé `<type>-<id>`.
 - **Billets** : téléchargés sur l'appareil après chaque synchronisation (IndexedDB, clé `c:<id>`), pour être présentés sans réseau.
 

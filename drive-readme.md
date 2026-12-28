@@ -1,4 +1,4 @@
-<!-- tabi-readme v13 -->
+<!-- tabi-readme v14 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -12,6 +12,7 @@ Tabi - Japon/
   README.md   ← ce format, pour Claude
   Récap.md    ← ancien récap (lecture seule) ; le récap vit désormais dans data/recap_*.json
   data/       ← un fichier JSON par élément : <type>_<id>.json
+  archives/   ← anciennes versions remplacées, rangées par l'appli (depuis v14) : ne pas lire, ne rien y déposer
   photos/     ← images envoyées depuis l'appli
   billets/    ← billets PDF ou images
 ```

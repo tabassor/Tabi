@@ -1,7 +1,7 @@
 // Tabi — application principale. Données : un fichier JSON par élément dans le dossier Drive « data »,
 // cache local IndexedDB, envois différés hors ligne. Voir README.md pour le format.
 import { CONFIG } from './config.js';
-import { drive, signIn, hasToken, tokenStale, clearToken } from './drive.js';
+import { drive, signIn, hasToken, tokenStale, clearToken, preloadGis, resetNet } from './drive.js';
 import { idb } from './store.js';
 import { KIND_ICONS } from './icons.js';
 import { walkRoute, transitNear, poisAlong, shapeCoords, navitimeRoutes, translateNames, translateGate, googleAutocomplete, googlePlace, kindFromGoogle, googleNearby, osmNearby, kindFromOsmTags } from './routes.js';
@@ -87,11 +87,14 @@ async function loadLocal(){
   S.account = await idb.get('meta', 'account') || null;
   S.folders = await idb.get('meta', 'folders') || null;
   S.lastSync = await idb.get('meta', 'lastSync') || null;
+  for (const [k, v] of await idb.get('meta', 'shadow') || []) shadow.set(k, v);
   await countPending();
 }
 async function countPending(){ S.pendingCount = (await idb.all('outbox')).length; }
 async function save(patch, msg){
-  const prev = S.items.get(patch.id) || {};
+  let prev = S.items.get(patch.id) || {};
+  // élément retiré puis recréé avec le même id (trajet, coche) : il repart de zéro, dans le même fichier
+  if (prev.deleted && patch.type && !('deleted' in patch)) prev = Object.fromEntries(Object.entries(prev).filter(([k]) => k.startsWith('_')));
   const it = { ...prev, ...patch, updatedAt: new Date().toISOString(), updatedBy: meName(), _pending: true };
   S.items.set(it.id, it); await idb.put('items', it.id, it);
   await idb.put('outbox', it.id, { kind: 'put', id: it.id, ts: Date.now() + Math.random() });
@@ -101,7 +104,7 @@ async function save(patch, msg){
 async function removeItem(id){
   const it = S.items.get(id); if (!it) return;
   S.items.delete(id); await idb.del('items', id);
-  await idb.put('outbox', id, { kind: 'del', id, fileId: it._fileId || null, ts: Date.now() });
+  await idb.put('outbox', id, { kind: 'del', id, body: { ...clean(it), thumb: undefined }, fileId: it._fileId || null, ts: Date.now() + Math.random() });
   if (it.type === 'media' && it._localBlob){ await idb.del('blobs', id); await idb.del('outbox', 'u:' + id); }
   if (it.type === 'media') await idb.del('blobs', 'c:' + id);
   await countPending(); schedule(); kick(); renew();
@@ -109,9 +112,10 @@ async function removeItem(id){
 function clean(it){ const o = {}; for (const [k, v] of Object.entries(it)) if (!k.startsWith('_')) o[k] = v; return o; }
 
 /* ================= synchronisation Drive ================= */
-const canNet = () => S.online && hasToken() && CONFIG.clientId;
-let kickT = null;
+const canNet = () => hasToken() && CONFIG.clientId && S.account && !checking;
+let kickT = null, checking = false; // checking : jeton reçu, compte pas encore vérifié
 function kick(delay = 1200){ clearTimeout(kickT); kickT = setTimeout(() => syncNow(), delay); }
+const FATAL = e => e.code === 'auth' || e.code === 'network' || e.code === 'server'; // arrête la synchro ; les autres erreurs ne touchent qu'un élément
 
 async function ensureFolders(){
   if (S.folders && S.folders.root === CONFIG.rootFolderId) return S.folders;
@@ -126,77 +130,141 @@ async function ensureFolders(){
   }
   S.folders = f; await idb.put('meta', 'folders', f); return f;
 }
-let flushing = false;
+// Envoi des modifications, quatre à la fois. Les photos et billets partent à part (sendFiles) pour ne pas retarder le reste.
 async function flush(){
-  if (flushing) return; flushing = true; let bad = null;
-  try {
-    const ops = (await idb.all('outbox')).map(([key, v]) => ({ key, ...v }))
-      .sort((a, b) => (a.key.startsWith('u:') ? 0 : 1) - (b.key.startsWith('u:') ? 0 : 1) || a.ts - b.ts);
-    for (const op of ops) try {
-      if (op.kind === 'upload'){
-        const rec = await idb.get('blobs', op.id); const it = S.items.get(op.id);
-        if (!rec || !it){ await idb.del('outbox', op.key); continue; }
-        const folder = rec.folder === 'billets' ? S.folders.billets : S.folders.photos;
-        const r = await drive.upload(folder, rec.name, rec.blob, rec.mime, { tabiId: op.id });
-        await idb.del('outbox', op.key); await idb.del('blobs', op.id);
-        const cur = S.items.get(op.id);
-        if (cur){ await save({ id: op.id, fileId: r.id, webViewLink: r.webViewLink || null, _localBlob: false }); }
-        else await drive.trash(r.id).catch(() => {});
-      } else if (op.kind === 'put'){
+  let bad = null, fatal = null;
+  const box = await idb.all('outbox'); const files = new Set(box.filter(([, v]) => v.kind === 'upload').map(([, v]) => v.id));
+  const ops = box.map(([key, v]) => ({ key, ...v })).filter(o => o.kind !== 'upload' && !(o.kind === 'put' && files.has(o.id))) // la fiche d'une photo part après la photo
+    .sort((a, b) => a.ts - b.ts);
+  await pool(ops, 4, async op => {
+    if (fatal) return;
+    try {
+      if (op.kind === 'put'){
         const it = S.items.get(op.id);
-        if (!it){ await idb.del('outbox', op.key); continue; }
-        const body = clean(it);
-        const r = it._fileId ? await drive.updateJson(it._fileId, body).catch(e => { if (e.status !== 404) throw e; return drive.createJson(S.folders.data, `${it.type}_${it.id}.json`, body); }) : await drive.createJson(S.folders.data, `${it.type}_${it.id}.json`, body);
+        if (!it){ await idb.del('outbox', op.key); return; }
+        const body = clean(it), create = () => drive.createJson(S.folders.data, `${it.type}_${it.id}.json`, body);
+        const r = it._fileId ? await drive.updateJson(it._fileId, body).catch(e => { if (e.status !== 404) throw e; return create(); }) : await create();
+        // fichier archivé entre-temps par un autre téléphone : cette modification est la plus récente, il revient dans data/
+        if (r.parents && r.parents.length && !r.parents.includes(S.folders.data)) await drive.move(r.id, S.folders.data, r.parents[0]);
         const cur = S.items.get(op.id); const latest = await idb.get('outbox', op.key);
         const same = latest && latest.ts === op.ts;
-        if (!cur){ if (!latest || latest.kind === 'del') await drive.trash(r.id).catch(() => {}); if (latest && latest.kind === 'del') await idb.del('outbox', op.key); continue; }
-        cur._fileId = r.id; cur._version = String(r.version); cur._by = meName(); if (same) cur._pending = false;
+        if (!cur){ // retiré pendant l'envoi : la suppression vise le fichier qui vient d'être écrit
+          if (latest && latest.kind === 'del'){ await idb.put('outbox', op.key, { ...latest, fileId: r.id }); kick(300); }
+          else await drive.trash(r.id).catch(() => {});
+          return;
+        }
+        Object.assign(cur, { _fileId: r.id, _version: String(r.version), _md5: r.md5Checksum || null, _mtime: r.modifiedTime || '', _sentAt: Date.now() }); if (same) cur._pending = false;
         await idb.put('items', cur.id, cur);
         if (same) await idb.del('outbox', op.key);
       } else if (op.kind === 'del'){
-        if (op.fileId) await drive.trash(op.fileId).catch(e => { if (e.status !== 404) throw e; });
-        await idb.del('outbox', op.key);
+        // Pierre tombale plutôt que corbeille : Drive ne laisse que le propriétaire d'un fichier le jeter, et une
+        // ancienne copie du même élément referait surface.
+        if (op.fileId && op.body) await drive.updateJson(op.fileId, { ...op.body, deleted: true, updatedAt: new Date(op.ts).toISOString(), updatedBy: meName() }).catch(e => { if (e.status !== 404) throw e; });
+        else if (op.fileId) await drive.trash(op.fileId).catch(e => { if (e.status !== 404) throw e; });
+        const latest = await idb.get('outbox', op.key);
+        if (latest && latest.ts === op.ts) await idb.del('outbox', op.key);
       }
     } catch (e){
-      if (e.code === 'auth' || e.code === 'network' || e.code === 'server') throw e;
-      bad = e; console.warn('Tabi: envoi refusé', op.key, e); // un élément refusé ne bloque pas les autres
+      if (FATAL(e)) fatal = e;
+      else { bad = e; console.warn('Tabi: envoi refusé', op.key, e); } // un élément refusé ne bloque pas les autres
     }
-  } finally { flushing = false; await countPending(); }
+  });
+  await countPending();
+  if (fatal) throw fatal;
   return bad;
 }
-const shadow = new Map(); // fichiers Drive écartés (doublon plus ancien d'un élément) → version lue
+// Photos et billets : en arrière-plan, un par un, une fois les données à jour.
+let sending = false;
+async function sendFiles(){
+  if (sending) return; sending = true;
+  try {
+    for (const [key, op] of (await idb.all('outbox')).filter(([, v]) => v.kind === 'upload').sort((a, b) => a[1].ts - b[1].ts)){
+      const rec = await idb.get('blobs', op.id);
+      if (!rec || !S.items.get(op.id)){ await idb.del('outbox', key); continue; }
+      try {
+        const r = await drive.upload(rec.folder === 'billets' ? S.folders.billets : S.folders.photos, rec.name, rec.blob, rec.mime, { tabiId: op.id });
+        await idb.del('outbox', key); await idb.del('blobs', op.id);
+        if (S.items.get(op.id)) await save({ id: op.id, fileId: r.id, webViewLink: r.webViewLink || null, _localBlob: false });
+        else await drive.trash(r.id).catch(() => {});
+      } catch (e){
+        if (FATAL(e)) throw e;
+        S.sync = 'error'; S.syncErr = 'Une photo ou un billet n’a pas pu être envoyé : ' + (e.message || e.code); console.warn('Tabi: envoi refusé', key, e);
+      }
+    }
+  } catch (e){ console.warn('Tabi: envoi des photos interrompu', e); } // repris à la prochaine synchro
+  finally { sending = false; await countPending(); renderSync(); }
+}
+// Les versions remplacées d'un élément quittent data/ pour archives/ : plus personne ne les relit, et rien n'est perdu.
+// Un jour de délai, pour que chaque téléphone ait reçu la version récente avant.
+let archiving = false;
+async function archiveOld(){
+  if (archiving) return; archiving = true; let n = 0, stop = false;
+  try {
+    const old = [...shadow].filter(([fid, x]) => { const w = x.id && !x.no && Date.now() - Date.parse(x.m) > 864e5 && S.items.get(x.id);
+      return w && w.type === x.t && w._fileId && w._fileId !== fid && !w._pending; });
+    if (!old.length) return;
+    if (!S.folders.archives){
+      const c = await drive.child(S.folders.root, 'archives', 'application/vnd.google-apps.folder');
+      S.folders.archives = c ? c.id : (await drive.createFolder(S.folders.root, 'archives')).id; await idb.put('meta', 'folders', S.folders);
+    }
+    await pool(old, 4, async ([fid, x]) => {
+      if (stop) return;
+      try { await drive.move(fid, S.folders.archives, S.folders.data); shadow.delete(fid); n++; }
+      catch (e){ if (FATAL(e)) stop = true; else x.no = 1; } // refusé par Drive : il reste en place, simplement ignoré
+    });
+  } catch (e){ console.warn('Tabi archives', e); }
+  finally { archiving = false; if (n) console.info('Tabi : ' + n + ' anciennes versions archivées'); await idb.put('meta', 'shadow', [...shadow]); }
+}
+// Fichiers Drive écartés (doublon plus ancien d'un élément, fichier illisible) → { s : contenu lu, id, t : type, m : date }. Gardé sur l'appareil :
+// sans cela, ils étaient tous retéléchargés à chaque ouverture (375 sur 937 fichiers le 28/12/2026).
+const shadow = new Map();
+const FULL_MS = 5 * 60e3;
+let needFull = true, lastFull = 0, cursor = '';
+// Le contenu (md5) fait foi : le numéro de version de Drive augmente aussi pour des raisons internes.
+const sigOf = f => f.md5Checksum || String(f.version);
+const known = (loc, f) => (f.md5Checksum && loc._md5 ? loc._md5 === f.md5Checksum : loc._version === String(f.version))
+  || (Date.now() - (loc._sentAt || 0) < 120e3 && f.modifiedTime < loc._mtime); // liste Drive en retard sur notre propre envoi
+async function resetSync(){ shadow.clear(); needFull = true; cursor = ''; await idb.del('meta', 'shadow'); }
+// Réception. Le plus souvent, seulement les fichiers modifiés depuis la dernière fois ; la liste complète à l'ouverture,
+// au bouton et toutes les 5 min (elle seule voit les fichiers mis à la corbeille dans Drive).
 async function pull(){
-  const files = await drive.list(S.folders.data);
-  const seen = new Set();
+  const full = needFull || !cursor || Date.now() - lastFull > FULL_MS; needFull = false;
+  try { return await pullFiles(full); } catch (e){ if (full) needFull = true; throw e; }
+}
+async function pullFiles(full){
+  const files = await drive.list(S.folders.data, full ? '' : `modifiedTime > '${cursor}'`);
+  const seen = new Set(files.map(f => f.id)), there = id => !full || seen.has(id);
   const byFile = new Map([...S.items.values()].filter(x => x._fileId).map(x => [x._fileId, x]));
-  const todo = [];
+  const todo = [], stamp = []; let got = 0, dirty = false, fatal = null;
+  const aside = (id, s, o) => { shadow.set(id, o ? { s, id: o.id, t: o.type, m: o._mtime || new Date().toISOString() } : { s }); dirty = true; };
   for (const f of files){
     if (!/\.json$/i.test(f.name)) continue;
-    seen.add(f.id);
     const loc = byFile.get(f.id);
-    if (loc ? loc._version !== String(f.version) : shadow.get(f.id) !== String(f.version)) todo.push(f);
+    if (loc ? !known(loc, f) : (shadow.get(f.id) || {}).s !== sigOf(f)) todo.push(f);
+    else if (loc && !loc._md5 && f.md5Checksum){ loc._md5 = f.md5Checksum; stamp.push([loc.id, loc]); }
   }
-  let changed = todo.length > 0; S.received = todo.length;
+  if (stamp.length) await idb.putMany('items', stamp);
   const renamed = new Set();
   // Deux fichiers de types différents portant le même id (ex. un lieu et sa réservation) s'écraseraient
   // l'un l'autre à chaque synchronisation : le lieu garde l'id, l'autre élément est renommé « <type>-<id> ».
   const rekey = o => ({ ...o, id: o.type + '-' + o.id });
   const store = async it => {
     for (const x of [...S.items.values()]) if (x._fileId === it._fileId && x.id !== it.id){ S.items.delete(x.id); await idb.del('items', x.id); }
-    S.items.set(it.id, it); await idb.put('items', it.id, it);
+    S.items.set(it.id, it); got++; await idb.put('items', it.id, it);
   };
-  await pool(todo, 6, async f => {
+  await pool(todo, 10, async f => {
+    if (fatal) return;
     try {
       const obj = await drive.readJson(f.id);
-      if (!obj || typeof obj.id !== 'string' || typeof obj.type !== 'string') return;
-      let it = { ...obj, _fileId: f.id, _version: String(f.version), _mtime: f.modifiedTime || '', _by: (f.lastModifyingUser && f.lastModifyingUser.displayName) || '' };
+      if (!obj || typeof obj.id !== 'string' || typeof obj.type !== 'string'){ aside(f.id, sigOf(f)); return; }
+      let it = { ...obj, _fileId: f.id, _version: String(f.version), _md5: f.md5Checksum || null, _mtime: f.modifiedTime || '' };
       const loc = S.items.get(it.id);
       // Deux fichiers pour le même élément (même id, même type) : le plus récent gagne (updatedAt, puis date Drive),
       // l'autre est mis de côté. C'est ce qui permet à Claude de corriger ou retirer un élément en déposant un nouveau fichier.
-      if (loc && loc.type === it.type && loc._fileId && loc._fileId !== f.id && seen.has(loc._fileId)){
+      if (loc && loc.type === it.type && loc._fileId && loc._fileId !== f.id && there(loc._fileId)){
         const newer = (it.updatedAt || '') > (loc.updatedAt || '') || ((it.updatedAt || '') === (loc.updatedAt || '') && it._mtime > (loc._mtime || ''));
-        if (!newer || loc._pending){ shadow.set(f.id, String(f.version)); return; }
-        shadow.set(loc._fileId, loc._version);
+        if (!newer || loc._pending){ aside(f.id, sigOf(f), it); return; }
+        aside(loc._fileId, loc._md5 || loc._version, loc);
       }
       if (loc && loc.type !== it.type && loc._fileId !== f.id){
         if (it.type === 'place' && loc.type !== 'place'){ const m = rekey(loc); await store(m); renamed.add(m.id); }
@@ -204,19 +272,33 @@ async function pull(){
       }
       const cur = S.items.get(it.id);
       if (cur && cur._pending && cur.type === it.type) return; // modification locale pas encore envoyée : elle gagne
+      if (shadow.delete(f.id)) dirty = true;
       await store(it);
-    } catch (e){ if (e.code === 'auth' || e.code === 'network') throw e; console.warn('Tabi: fichier illisible', f.name, e); }
+    } catch (e){
+      if (FATAL(e)) fatal = e;
+      else { if (e instanceof SyntaxError) aside(f.id, sigOf(f)); console.warn('Tabi: fichier illisible', f.name, e); }
+    }
   });
   // l'id corrigé est réécrit dans le fichier, pour que tous les appareils le voient
   for (const id of renamed) if (S.items.has(id)) await save({ id });
-  let gone = false;
-  for (const it of [...S.items.values()]){
-    if (it._fileId && !seen.has(it._fileId) && !it._pending){ S.items.delete(it.id); await idb.del('items', it.id); changed = true; gone = true; }
+  if (full && !fatal){
+    const gone = new Set();
+    for (const it of [...S.items.values()]){
+      if (!it._fileId || seen.has(it._fileId) || it._pending || Date.now() - (it._sentAt || 0) < 120e3) continue; // tout juste envoyé : pas encore dans la liste
+      S.items.delete(it.id); await idb.del('items', it.id); got++; gone.add(it.id);
+    }
+    for (const k of [...shadow.keys()]) if (!seen.has(k)){ shadow.delete(k); dirty = true; }
+    // un fichier gagnant a disparu : les autres versions du même élément sont relues juste après
+    for (const [k, x] of [...shadow]) if (gone.has(x.id)){ shadow.delete(k); dirty = true; needFull = true; syncAgain = true; }
+    lastFull = Date.now();
   }
-  // un fichier gagnant a disparu : les fichiers mis de côté seront relus à la prochaine synchronisation
-  if (gone) shadow.clear();
-  for (const k of [...shadow.keys()]) if (!seen.has(k)) shadow.delete(k);
-  return changed;
+  if (dirty) await idb.put('meta', 'shadow', [...shadow]);
+  S.received = got;
+  if (fatal){ if (got) schedule(); throw fatal; } // ce qui est déjà reçu est affiché ; le reste suivra
+  // repère : dernière modification connue de Drive, avec 3 min de marge (la recherche Drive a un peu de retard)
+  const last = files.reduce((m, f) => f.modifiedTime > m ? f.modifiedTime : m, '');
+  if (last){ const c = new Date(Math.min(Date.parse(last), Date.now()) - 180e3).toISOString(); if (c > cursor) cursor = c; }
+  return got > 0;
 }
 // Le README du dossier Drive est le contrat lu par Claude. Sa référence est drive-readme.md dans ce dépôt :
 // l'appli le recopie dans le Drive quand sa version (« <!-- tabi-readme vN --> ») est plus récente.
@@ -242,60 +324,79 @@ async function cacheTickets(){
     try { const blob = await drive.blob(m.fileId); await idb.put('blobs', 'c:' + m.id, { blob, mime: m.mime, cached: true }); } catch (e){ if (e.code === 'auth' || e.code === 'network') throw e; }
   });
 }
-let syncing = false, syncAgain = false, retryT = null;
+let running = null, syncAgain = false, retryT = null, netFails = 0;
 // Synchronisation : après chaque modification (kick), toutes les 45 s à l'écran pour recevoir celles des autres, et au bouton.
-async function syncNow(){
-  if (syncing){ syncAgain = true; return; } // modification faite pendant une synchro : on repart juste après
-  if (navigator.onLine) S.online = true;    // une coupure passagère ne laisse pas l'appli « hors ligne »
-  if (!canNet()){ renderSync(); return; }
-  syncing = true; S.sync = 'busy'; S.syncErr = null; renderSync();
+// Une seule à la fois : un appel pendant une synchro attend la même, puis une autre repart si besoin.
+function syncNow({ full, force } = {}){
+  if (full) needFull = true;
+  if (running){ syncAgain = true; return running; }
+  if (!canNet() || (!navigator.onLine && !force)){ renderSync(); return Promise.resolve(); }
+  running = doSync().finally(() => {
+    running = null; renderSync();
+    if (syncAgain){ syncAgain = false; if (S.sync === 'ok') kick(300); }
+  });
+  return running;
+}
+async function doSync(){
+  clearTimeout(retryT); S.sync = 'busy'; S.syncErr = null; renderSync();
   try {
     await ensureFolders();
     const bad = await flush();
     const changed = await pull();
+    netFails = 0; S.online = true;
     S.sync = 'ok'; S.lastSync = new Date().toISOString(); await idb.put('meta', 'lastSync', S.lastSync);
     if (changed) schedule();
     if (bad){ S.sync = 'error'; S.syncErr = 'Une modification n’a pas pu être envoyée : ' + (bad.message || bad.code); }
-    syncReadme(); cacheTickets().catch(() => {});
+    sendFiles(); syncReadme(); cacheTickets().catch(() => {}); archiveOld();
   } catch (e){
-    S.sync = 'error'; S.syncErr = e.code === 'noaccess' ? e.message : e.code === 'auth' ? null : e.code === 'network' ? 'Réseau indisponible.' : ('Synchronisation interrompue : ' + (e.message || e.code));
-    if (e.code === 'network') S.online = false;
-    if (e.code === 'network' || e.code === 'server'){ clearTimeout(retryT); retryT = setTimeout(syncNow, 10000); }
     console.warn('Tabi sync', e);
-  } finally {
-    syncing = false; renderSync();
-    if (syncAgain){ syncAgain = false; if (S.sync === 'ok') kick(300); }
+    if (e.code === 'network' || e.code === 'server'){
+      // Chaque requête a déjà été essayée trois fois. Un premier échec reste discret ; « hors ligne » seulement s'il se répète.
+      S.sync = 'retry'; netFails++;
+      if (e.code === 'network' && netFails >= 2) S.online = false;
+      retryT = setTimeout(() => syncNow(), [3e3, 10e3, 30e3][Math.min(netFails, 3) - 1]);
+    } else { S.sync = 'error'; S.syncErr = e.code === 'auth' ? null : e.code === 'noaccess' ? e.message : 'Synchronisation interrompue : ' + (e.message || e.code); }
   }
 }
 // Bouton de synchronisation : envoie ce qui attend et va chercher les modifications des autres, avec un compte rendu.
 async function syncManual(){
-  if (!navigator.onLine){ toast('Hors ligne : tes modifications partiront au retour du réseau.'); return; }
-  if (!S.account || !hasToken()){ await connect(!!S.account); if (!hasToken()) return; }
-  else { while (syncing) await new Promise(r => setTimeout(r, 200)); await syncNow(); }
+  if (!S.account || !hasToken()){ if (!await connect(!!S.account)) return; }
+  else { if (running) await running; await syncNow({ full: true, force: true }); }
   const n = S.received || 0;
-  toast(S.sync === 'ok' ? (n ? n + (n > 1 ? ' modifications reçues' : ' modification reçue') : 'Tout est à jour') : S.syncErr || 'Synchronisation impossible pour le moment.');
+  toast(S.sync === 'ok' ? (n ? n + (n > 1 ? ' modifications reçues' : ' modification reçue') : 'Tout est à jour')
+    : !hasToken() ? 'Connexion Google expirée : touche encore « Synchroniser ».'
+    : S.sync === 'retry' ? (navigator.onLine ? 'Le réseau ne répond pas. Rien n’est perdu, nouvel essai automatique.' : 'Hors ligne : tes modifications partiront au retour du réseau.')
+    : S.syncErr || 'Synchronisation en cours…');
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, CONFIG.syncEveryMs);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(300); else if (S.pendingCount) syncNow(); }); // en quittant l'appli : envoi immédiat
-window.addEventListener('online', () => { S.online = true; kick(300); renderSync(); });
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible'){ hiddenAt = Date.now(); if (S.pendingCount) syncNow(); return; } // en quittant l'appli : envoi immédiat
+  if (Date.now() - hiddenAt > 15e3) resetNet();
+  preloadGis(); kick(300);
+});
+window.addEventListener('online', () => { S.online = true; netFails = 0; preloadGis(); kick(300); renderSync(); });
 window.addEventListener('offline', () => { S.online = false; renderSync(); });
 
 /* ================= connexion ================= */
-async function connect(silent){
+// Renvoie true si la connexion est faite (la synchro est alors terminée, réussie ou non). `auto` : sans message en cas d'échec.
+async function connect(silent, auto){
   try {
     await signIn({ hint: S.account && S.account.emailAddress, silent });
-    const me = await drive.me();
+    checking = true; // au retour de la fenêtre Google, l'appli redevient visible : pas de synchro avant d'avoir vérifié le compte
+    let me; try { me = await drive.me(); } catch (e){ if (!S.account || !(e.code === 'network' || e.code === 'server')) throw e; me = S.account; }
     if (S.account && S.account.emailAddress && me.emailAddress !== S.account.emailAddress){
       // autre compte : on repart d'un cache propre
       for (const s of ['items', 'outbox', 'blobs']) await idb.clear(s);
-      S.items.clear(); S.folders = null; await idb.del('meta', 'folders');
+      S.items.clear(); S.folders = null; await idb.del('meta', 'folders'); await resetSync();
     }
-    S.account = me; await idb.put('meta', 'account', me);
-    S.online = true; await syncNow(); renderAll();
+    S.account = me; await idb.put('meta', 'account', me); checking = false;
+    await syncNow({ full: !auto, force: true }); renderAll(); return true;
   } catch (e){
-    if (e.code === 'closed') return;
-    toast(e.code === 'config' ? 'Configuration Google en attente.' : e.code === 'denied' ? 'Accès Google refusé.' : 'Connexion Google impossible : ' + (e.message || e.code));
-  }
+    if (e.code === 'closed' || auto){ renderSync(); return false; }
+    toast(e.code === 'config' ? 'Configuration Google en attente.' : e.code === 'denied' ? 'Accès Google refusé.' : e.code === 'popup' ? 'La fenêtre Google ne s’est pas ouverte : touche encore « Synchroniser ».' : 'Connexion Google impossible : ' + (e.message || e.code));
+    return false;
+  } finally { checking = false; }
 }
 // Le jeton Google dure une heure ; le premier toucher qui suit son expiration le renouvelle (le navigateur exige un geste).
 // v38 : renouvelé un peu avant l'expiration, et aussi par une modification sans clic (glisser-déposer).
@@ -303,8 +404,9 @@ let renewT = 0;
 function renew(){
   if (!S.account || !CONFIG.clientId || !navigator.onLine || !tokenStale() || Date.now() < renewT) return;
   if (navigator.userActivation && !navigator.userActivation.isActive) return; // sans geste, le navigateur bloquerait la fenêtre Google
+  if (!preloadGis()) return; // service Google pas encore chargé : ce sera au prochain toucher
   renewT = Date.now() + 60e3; // refusé ou fermé : pas de nouvelle fenêtre avant une minute (le bouton, lui, marche toujours)
-  connect(true);
+  connect(true, true);
 }
 document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#sync'))) renew(); }, true);
 
@@ -312,9 +414,10 @@ function renderSync(){
   const b = $('#sync'); let cls = '', label = '';
   if (!CONFIG.clientId){ cls = 'warn'; label = 'Config'; }
   else if (!S.account){ cls = 'need'; label = 'Se connecter'; }
-  else if (!S.online){ cls = 'off'; label = 'Hors ligne' + (S.pendingCount ? ' · ' + S.pendingCount : ''); }
+  else if (S.sync === 'busy' && hasToken()){ cls = 'busy'; label = 'Synchro…'; }
+  else if (!S.online){ cls = 'off'; label = (navigator.onLine ? 'Réseau faible' : 'Hors ligne') + (S.pendingCount ? ' · ' + S.pendingCount : ''); }
   else if (!hasToken()){ cls = 'need'; label = 'Synchroniser' + (S.pendingCount ? ' · ' + S.pendingCount : ''); }
-  else if (S.sync === 'busy'){ cls = 'busy'; label = 'Synchro…'; }
+  else if (S.sync === 'retry'){ cls = 'busy'; label = 'Nouvel essai…'; }
   else if (S.sync === 'error' && S.syncErr){ cls = 'warn'; label = 'Erreur'; }
   else { label = S.pendingCount ? S.pendingCount + ' en attente' : 'À jour'; }
   b.className = 'sync ' + cls; b.replaceChildren(label, S.account && cls !== 'off' ? h('span', { class: 'sync-ico', 'aria-hidden': 'true' }, '↻') : '');
@@ -1912,7 +2015,7 @@ function hereNow(){
 }
 function openIdentify(id){
   const st = { loading: true, list: [], src: '', err: null, name: '' };
-  const p0 = S.items.get(id); if (!p0) return;
+  const p0 = live(id); if (!p0) return;
   const at = p0.pin || { lat: p0.lat, lng: p0.lng, acc: 0 };
   const radius = Math.max(40, Math.min(150, Math.round((at.acc || 30) * 1.5)));
   (async () => {
@@ -1932,7 +2035,7 @@ function openIdentify(id){
     S.sheet && S.sheet.close();
   };
   openSheet(close => {
-    const p = S.items.get(id); if (!p) return null;
+    const p = live(id); if (!p) return null;
     return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Où es-tu ?' },
       sheetHead('Où es-tu ?', close),
       h('div', { class: 'sec' },
@@ -2183,7 +2286,7 @@ async function thumbData(blob){
 function openPhoto(id){
   let confirmDel = false;
   openSheet(close => {
-    const m = S.items.get(id); if (!m) return null;
+    const m = live(id); if (!m) return null;
     const img = h('img', { alt: m.caption || 'Photo', src: m.thumb || '' });
     mediaUrl(m, true).then(u => { if (u) img.src = u; }).catch(() => {});
     return h('div', { class: 'sheet lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photo' },
@@ -2611,7 +2714,7 @@ function openTripSheet(){
         h('a', { class: 'btn', href: 'https://drive.google.com/drive/folders/' + CONFIG.rootFolderId, target: '_blank', rel: 'noopener' }, 'Dossier Drive'),
         S.account ? h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
           if (S.pendingCount && !confirmTwice()) return;
-          clearToken(); S.account = null; await idb.del('meta', 'account'); for (const s of ['items', 'outbox', 'blobs']) await idb.clear(s); S.items.clear(); S.folders = null; await idb.del('meta', 'folders'); close(); renderAll(); } }, 'Se déconnecter') : null)),
+          clearToken(); S.account = null; await idb.del('meta', 'account'); for (const s of ['items', 'outbox', 'blobs']) await idb.clear(s); S.items.clear(); S.folders = null; await idb.del('meta', 'folders'); await resetSync(); close(); renderAll(); } }, 'Se déconnecter') : null)),
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Installer sur le téléphone'), installHelp()),
     h('div', { class: 'sec' }, h('div', { class: 'muted small mono', id: 'app-version' }, 'Tabi v' + CONFIG.version + ' · contrat de données v' + CONFIG.readmeVersion)),
     h('div', { style: 'height:8px' })));

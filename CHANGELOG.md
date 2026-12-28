@@ -2,6 +2,14 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v46 · contrat v14 — 28/12/2026
+- Synchronisation : « impossible pour le moment » s'affichait alors qu'une autre synchro tournait, au retour de la fenêtre Google. Une seule synchro à la fois, le bouton attend son vrai résultat.
+- Réseau instable : délai maximal et nouveaux essais automatiques avant d'annoncer un échec. Requêtes mortes coupées au retour dans l'appli, connexion Google rechargée si l'appli a été ouverte sans réseau, fenêtre Google fermée sans réponse débloquée.
+- Vitesse : les anciennes copies d'éléments (environ 375 fichiers sur 937) ne sont plus relues à chaque ouverture ; ensuite, seules les nouveautés sont demandées. Envois en parallèle, photos en arrière-plan.
+- Supprimer un élément créé par quelqu'un d'autre fonctionne (pierre tombale au lieu de la corbeille, réservée par Drive au propriétaire du fichier).
+- Archivage : les versions remplacées depuis plus d'un jour passent de `data/` à `archives/`. Déplacées, pas supprimées.
+- Contrat v14 : dossier `archives/`, à ne pas lire ; format des éléments inchangé.
+
 ## v45 · contrat v13 — 25/12/2026
 - Étape « transport » (train, bus…) : lieu et heure de départ et d'arrivée distincts, affichés dans la journée et sur la carte ; la ligne suivie est dessinée à la couleur de la journée (`trajet.js`).
 - Le trajet précédent mène à la gare de départ, le suivant part de la gare d'arrivée, à l'heure d'arrivée. Une correspondance de moins de 10 min de marge est signalée.
