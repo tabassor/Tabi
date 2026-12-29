@@ -2,9 +2,9 @@
 // Module à part, chargé séparément par app.js : s'il manque ou plante, la fiche s'affiche sans lui.
 //
 // Pas de serveur ni de clé : Tabi prépare le script, le téléphone de la famille appelle.
-//   1. le téléphone interprète l'appel (Pixel 10 : Voice Translate, anglais ↔ japonais ; Galaxy : Live translate) ;
+//   1. on montre l'écran à l'accueil de l'hôtel, pour qu'il appelle à notre place (par défaut au Japon) ;
 //   2. ou Tabi dit les phrases en japonais à voix haute, à côté d'un autre téléphone en haut-parleur ;
-//   3. ou on montre l'écran à l'accueil de l'hôtel, pour qu'il appelle à notre place.
+//   3. ou le téléphone interprète l'appel (Pixel 10 : Voice Translate). Essai réel du 29/12/2026 : trop lent, mal compris.
 // Rien n'est composé ni confirmé tout seul : le lien tel: ouvre le composeur, c'est la personne qui lance l'appel.
 //
 // Données : aucun type nouveau. Le numéro saisi va dans `phone` (étape ou réservation), la réponse dans une `note`.
@@ -115,7 +115,7 @@ export function installAppel(X){
     const x0 = p0 || b0, today = todayIso();
     const c = { purpose: 'open', day: x0.day || x0.date || today, time: x0.time || (b0 && b0.time) || '', adults: mem.adults || 2, kids: mem.kids ?? 0, who: mem.who || '', delay: 30, free: '', name: x0.name || x0.title || '', nameJa: x0.nameJa || (b0 && b0.nameJa) || '' };
     if (b0 && !b0.cancelled) c.purpose = 'late';
-    let mode = 'interp', answer = '', result = '';
+    let mode = 'desk', answer = '', result = '';
     openSheet(close => {
       const p = link.placeId ? live(link.placeId) : null, b = link.bookingId ? live(link.bookingId) : null; const own = p || b; if (!own) return null;
       const jp = isJapan(p, b), stored = (p && p.phone) || (b && b.phone) || '';
@@ -126,7 +126,7 @@ export function installAppel(X){
       const f = (label, attrs) => h('label', { class: 'f' }, label, h('input', attrs));
       const seg = (list, cur, fn) => h('div', { class: 'seg-row', role: 'group' }, list.map(([k, l]) => h('button', { class: 'seg' + (k === cur ? ' on' : ''), type: 'button', 'aria-pressed': String(k === cur), onclick: () => { fn(k); redraw(); } }, l)));
       const savePhone = v => save({ id: own.id, phone: v }, 'Numéro enregistré');
-      const lines = script(c), modes = [['interp', 'Je parle']]; if (jp) modes.push(['voice', 'Tabi parle'], ['desk', 'L’accueil appelle']);
+      const lines = script(c), modes = jp ? [['desk', 'L’accueil appelle'], ['voice', 'Tabi parle'], ['interp', 'Je parle']] : [['interp', 'Je parle']]; if (!jp || c.purpose === 'other') mode = 'interp';
       const callBtn = tel ? h('a', { class: 'btn primary', href: 'tel:' + tel }, '📞 Composer ' + tel) : null;
 
       const line = (l, voice) => h('div', { class: 'ap-line' },
@@ -141,7 +141,7 @@ export function installAppel(X){
           h('form', { class: 'row', style: 'flex-wrap:nowrap', onsubmit: e => { e.preventDefault(); const i = e.target.elements.tel; const v = i.value.trim(); if (!v) return i.focus(); i.blur(); savePhone(v); } },
             h('input', { type: 'tel', name: 'tel', placeholder: jp ? '03-1234-5678' : '+33…', 'aria-label': 'Numéro de téléphone', style: 'flex:1;min-width:0' }), h('button', { class: 'btn', type: 'submit' }, 'Garder')),
           p ? h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, 'Le chercher dans Google Maps') : null) : null,
-        h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Pour quoi ?'), seg(PURPOSES, c.purpose, k => { c.purpose = k; if (k === 'other') mode = 'interp'; }),
+        h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Pour quoi ?'), seg(PURPOSES, c.purpose, k => { c.purpose = k; mode = k === 'other' ? 'interp' : 'desk'; }),
           c.purpose === 'other'
             ? [h('label', { class: 'f' }, 'Ta question, en anglais simple', h('textarea', { rows: '2', value: c.free, placeholder: 'Do you have a high chair?', onchange: set('free') })),
                h('a', { class: 'btn', href: claudeUrl, target: '_blank', rel: 'noopener' }, 'Préparer avec Claude')]
@@ -152,6 +152,7 @@ export function installAppel(X){
                 c.purpose !== 'open' ? f('Nom', { type: 'text', value: c.who, placeholder: 'Nom de la réservation', onchange: set('who', true) }) : null)),
         h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Comment ?'), modes.length > 1 && c.purpose !== 'other' ? seg(modes, mode, k => { mode = k; }) : null,
           mode === 'interp' ? [
+              jp ? h('div', { class: 'banner warn small' }, 'Traduction d’appel peu fiable : à l’essai, trop lente et mal comprise au bout du fil. À garder en dernier recours.') : null,
               h('ol', { class: 'ap-steps' },
                 pixel() ? [h('li', null, 'La première fois : appli Téléphone › Paramètres › Voice Translate (traduction vocale), active-la, choisis l’anglais et télécharge ' + (jp ? 'le japonais.' : 'la langue du pays.')),
                     h('li', null, 'Compose, puis touche « Assistance appel » (Call Assist) › Voice Translate' + (jp ? ' › japonais.' : '.'))]

@@ -2,6 +2,9 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v48 · contrat v14 — 29/12/2026
+- « Appeler » au Japon : « L'accueil appelle » passe en premier et par défaut. « Je parle » (traduction par le téléphone) passe en dernier avec un avertissement : essai réel trop lent et mal compris.
+
 ## v47 · contrat v14 — 28/12/2026
 - « 📞 Appeler » dans la fiche d'une étape ou d'une réservation (`appel.js`) : script court pour demander si c'est ouvert, réserver, prévenir d'un retard, annuler, ou autre question.
 - Trois façons : le téléphone interprète l'appel (Pixel 10 : Voice Translate, anglais ↔ japonais) ; Tabi dit les phrases en japonais ; l'accueil de l'hôtel appelle à notre place, d'après un écran en japonais.
