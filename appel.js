@@ -4,7 +4,8 @@
 // Pas de serveur ni de clé : Tabi prépare le script, le téléphone de la famille appelle.
 //   1. on montre l'écran à l'accueil de l'hôtel, pour qu'il appelle à notre place (par défaut au Japon) ;
 //   2. ou Tabi dit les phrases en japonais à voix haute, à côté d'un autre téléphone en haut-parleur ;
-//   3. ou le téléphone interprète l'appel (Pixel 10 : Voice Translate). Essai réel du 29/12/2026 : trop lent, mal compris.
+//   3. ou Claude mène l'échange en mode vocal, à côté d'un autre téléphone en haut-parleur (v49) : Tabi prépare la consigne.
+// La traduction d'appel du téléphone (Pixel 10) n'est plus proposée au Japon. Essai réel du 29/12/2026 : trop lent, mal compris.
 // Rien n'est composé ni confirmé tout seul : le lien tel: ouvre le composeur, c'est la personne qui lance l'appel.
 //
 // Données : aucun type nouveau. Le numéro saisi va dans `phone` (étape ou réservation), la réponse dans une `note`.
@@ -88,6 +89,25 @@ export function deskText(c){
   return ['恐れ入ります。私たちの代わりに、お電話をしていただけませんか。', '', '電話先：' + (c.nameJa || c.name), c.phone ? '電話番号：' + c.phone : null, '', '聞いていただきたいこと：', ...body.map(x => '・' + x)].filter(x => x !== null).join('\n');
 }
 
+// Consigne pour le mode vocal de Claude : il parle au commerçant dans sa langue, et en français à la famille.
+export function claudeBrief(c, jp){
+  const lang = jp ? 'japonais' : 'la langue du pays', total = (+c.adults || 0) + (+c.kids || 0);
+  const when = [c.day ? 'le ' + parts(c.day).date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '', c.time ? 'à ' + c.time.replace(':', ' h ').replace(' h 00', ' h') : ''].filter(Boolean).join(' ');
+  const who = (c.who || '').trim(), name = who ? ', au nom de ' + who : '';
+  const ask = { open: `savoir s'ils sont ouverts ${when || "aujourd'hui"}, leurs horaires ce jour-là et s'il faut réserver`,
+    book: `réserver ${when} pour ${total} (${c.adults} adulte${+c.adults > 1 ? 's' : ''}${+c.kids ? ` et ${c.kids} enfant${+c.kids > 1 ? 's' : ''}` : ''})${name}`.replace(/ +/g, ' '),
+    late: `prévenir que nous aurons environ ${+c.delay || 30} minutes de retard pour notre réservation ${when}${name}, et vérifier que cela convient`,
+    cancel: `demander s'il y a des frais pour annuler notre réservation ${when}${name}. N'annule qu'après mon accord`,
+    other: (c.free || '').trim() || '…' }[c.purpose];
+  const lim = (c.limits || '').trim() || "aucune marge : demande-moi avant d'accepter autre chose";
+  return [`Tu vas parler au téléphone, en haut-parleur, avec « ${c.nameJa || c.name} ».`,
+    `À cette personne, parle seulement ${jp ? 'japonais' : 'dans ' + lang}, poliment, par phrases courtes. Commence par dire que tu es une IA et que tu appelles pour des voyageurs étrangers. À moi, parle seulement français.`,
+    `Ma demande : ${ask}.`, `Mes limites : ${lim.replace(/[.]$/, '')}. N'accepte aucun acompte et ne donne aucun numéro de carte.`,
+    `Si on te propose autre chose, ${jp ? 'dis « 少々お待ちください »' : 'demande un instant'}, pose-moi la question en français et attends ma réponse. N'accepte rien hors de mes limites.`,
+    `Si une autre personne prend l'appel, réexplique tout. À la fin, résume-moi le résultat en français.`,
+    `Réponds seulement « prêt », puis attends : je passe en mode vocal et je lance l'appel.`].join('\n');
+}
+
 export function installAppel(X){
   const { h, S, LS, live, save, toast, uid, meName, openSheet, sheetHead, fmtDay, todayIso, isJapan, placeUrl } = X;
   if (!document.getElementById('ap-css')) document.head.append(h('style', { id: 'ap-css' }, CSS));
@@ -113,7 +133,7 @@ export function installAppel(X){
   function open(link){
     const p0 = link.placeId ? live(link.placeId) : null, b0 = link.bookingId ? live(link.bookingId) : null; if (!p0 && !b0) return;
     const x0 = p0 || b0, today = todayIso();
-    const c = { purpose: 'open', day: x0.day || x0.date || today, time: x0.time || (b0 && b0.time) || '', adults: mem.adults || 2, kids: mem.kids ?? 0, who: mem.who || '', delay: 30, free: '', name: x0.name || x0.title || '', nameJa: x0.nameJa || (b0 && b0.nameJa) || '' };
+    const c = { purpose: 'open', day: x0.day || x0.date || today, time: x0.time || (b0 && b0.time) || '', adults: mem.adults || 2, kids: mem.kids ?? 0, who: mem.who || '', delay: 30, free: '', limits: '', name: x0.name || x0.title || '', nameJa: x0.nameJa || (b0 && b0.nameJa) || '' };
     if (b0 && !b0.cancelled) c.purpose = 'late';
     let mode = 'desk', answer = '', result = '';
     openSheet(close => {
@@ -126,13 +146,14 @@ export function installAppel(X){
       const f = (label, attrs) => h('label', { class: 'f' }, label, h('input', attrs));
       const seg = (list, cur, fn) => h('div', { class: 'seg-row', role: 'group' }, list.map(([k, l]) => h('button', { class: 'seg' + (k === cur ? ' on' : ''), type: 'button', 'aria-pressed': String(k === cur), onclick: () => { fn(k); redraw(); } }, l)));
       const savePhone = v => save({ id: own.id, phone: v }, 'Numéro enregistré');
-      const lines = script(c), modes = jp ? [['desk', 'L’accueil appelle'], ['voice', 'Tabi parle'], ['interp', 'Je parle']] : [['interp', 'Je parle']]; if (!jp || c.purpose === 'other') mode = 'interp';
+      const lines = script(c), modes = jp ? [['desk', 'L’accueil appelle'], ['claude', 'Claude parle'], ['voice', 'Tabi parle']] : [['claude', 'Claude parle'], ['interp', 'Je parle']]; if (c.purpose === 'other' || !modes.some(m => m[0] === mode)) mode = 'claude';
       const callBtn = tel ? h('a', { class: 'btn primary', href: 'tel:' + tel }, '📞 Composer ' + tel) : null;
 
       const line = (l, voice) => h('div', { class: 'ap-line' },
         h('div', { class: 't' }, voice ? h('div', { class: 'ap-ja', lang: 'ja' }, l.ja) : h('div', { class: 'ap-en', lang: 'en' }, l.en), h('div', { class: 'muted small' }, l.fr)),
         voice && l.ja ? h('button', { class: 'btn ap-say', type: 'button', 'aria-label': 'Dire en japonais : ' + l.fr, onclick: () => say(l.ja) }, '🔊') : null);
-      const claudeUrl = 'https://claude.ai/new?q=' + encodeURIComponent(`Je dois téléphoner à « ${c.nameJa || c.name} »${jp ? ' au Japon' : ''}${stored ? ' (' + stored + ')' : ''}. Prépare un script d'appel court, poli, phrase par phrase, en français, en anglais simple et ${jp ? 'en japonais (avec lecture en rōmaji)' : 'dans la langue du pays'}. ${stored ? '' : 'Trouve aussi le numéro officiel et donne la source. '}Ma demande : ${(c.free || '').trim() || '…'}`);
+      const brief = claudeBrief(c, jp), claudeUrl = 'https://claude.ai/new?q=' + encodeURIComponent(brief);
+      const copy = async () => { try { await navigator.clipboard.writeText(brief); toast('Copié : colle-le dans une nouvelle conversation Claude'); } catch { toast('Copie impossible : sélectionne le texte.'); } };
 
       return h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Appeler' },
         sheetHead('Appeler · ' + c.name, close),
@@ -141,22 +162,29 @@ export function installAppel(X){
           h('form', { class: 'row', style: 'flex-wrap:nowrap', onsubmit: e => { e.preventDefault(); const i = e.target.elements.tel; const v = i.value.trim(); if (!v) return i.focus(); i.blur(); savePhone(v); } },
             h('input', { type: 'tel', name: 'tel', placeholder: jp ? '03-1234-5678' : '+33…', 'aria-label': 'Numéro de téléphone', style: 'flex:1;min-width:0' }), h('button', { class: 'btn', type: 'submit' }, 'Garder')),
           p ? h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, 'Le chercher dans Google Maps') : null) : null,
-        h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Pour quoi ?'), seg(PURPOSES, c.purpose, k => { c.purpose = k; mode = k === 'other' ? 'interp' : 'desk'; }),
+        h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Pour quoi ?'), seg(PURPOSES, c.purpose, k => { c.purpose = k; if (k === 'other') mode = 'claude'; }),
           c.purpose === 'other'
-            ? [h('label', { class: 'f' }, 'Ta question, en anglais simple', h('textarea', { rows: '2', value: c.free, placeholder: 'Do you have a high chair?', onchange: set('free') })),
-               h('a', { class: 'btn', href: claudeUrl, target: '_blank', rel: 'noopener' }, 'Préparer avec Claude')]
+            ? h('label', { class: 'f' }, 'Ta demande, en français', h('textarea', { rows: '2', value: c.free, placeholder: 'Demander s’ils ont une chaise haute', onchange: set('free') }))
             : h('div', { class: 'ap-row' },
                 f('Jour', { type: 'date', value: c.day, onchange: set('day') }), f('Heure', { type: 'time', value: c.time, onchange: set('time') }),
                 c.purpose === 'book' ? [f('Adultes', { type: 'number', min: '1', max: '20', inputmode: 'numeric', value: c.adults, onchange: set('adults', true) }), f('Enfants', { type: 'number', min: '0', max: '20', inputmode: 'numeric', value: c.kids, onchange: set('kids', true) })] : null,
                 c.purpose === 'late' ? f('Retard (min)', { type: 'number', min: '5', max: '240', step: '5', inputmode: 'numeric', value: c.delay, onchange: set('delay') }) : null,
                 c.purpose !== 'open' ? f('Nom', { type: 'text', value: c.who, placeholder: 'Nom de la réservation', onchange: set('who', true) }) : null)),
-        h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Comment ?'), modes.length > 1 && c.purpose !== 'other' ? seg(modes, mode, k => { mode = k; }) : null,
-          mode === 'interp' ? [
-              jp ? h('div', { class: 'banner warn small' }, 'Traduction d’appel peu fiable : à l’essai, trop lente et mal comprise au bout du fil. À garder en dernier recours.') : null,
+        h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Comment ?'), c.purpose !== 'other' ? seg(modes, mode, k => { mode = k; }) : null,
+          mode === 'claude' ? [
+              h('label', { class: 'f' }, 'Ce que Claude peut accepter sans te demander', h('input', { type: 'text', value: c.limits, placeholder: 'Entre 18 h et 20 h, table ou comptoir', onchange: set('limits') })),
+              h('ol', { class: 'ap-steps' },
+                h('li', null, 'Sur ce téléphone : copie la consigne, colle-la dans Claude, puis passe en mode vocal.'),
+                h('li', null, 'Avec un autre téléphone : appelle' + (stored ? ' le ' + stored : '') + ', en haut-parleur, posé à côté.'),
+                h('li', null, 'Claude parle ' + (jp ? 'japonais' : 'la langue du pays') + ' au commerçant et te pose ses questions en français.')),
+              h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: copy }, 'Copier la consigne'), h('a', { class: 'btn', href: claudeUrl, target: '_blank', rel: 'noopener', onclick: copy }, 'Copier et ouvrir Claude')),
+              h('details', null, h('summary', { class: 'muted small' }, 'Voir la consigne'), h('div', { class: 'small ap-brief', style: 'white-space:pre-line;margin-top:6px' }, brief)),
+              h('div', { class: 'muted small' }, 'Pas encore essayé sur un vrai appel : fais un essai entre vous avant.')]
+          : mode === 'interp' ? [
               h('ol', { class: 'ap-steps' },
                 pixel() ? [h('li', null, 'La première fois : appli Téléphone › Paramètres › Voice Translate (traduction vocale), active-la, choisis l’anglais et télécharge ' + (jp ? 'le japonais.' : 'la langue du pays.')),
                     h('li', null, 'Compose, puis touche « Assistance appel » (Call Assist) › Voice Translate' + (jp ? ' › japonais.' : '.'))]
-                  : h('li', null, 'Compose, puis lance la traduction d’appel de ton téléphone, s’il en a une (Pixel 10, Galaxy récents). Sinon, prends « Tabi parle ».'),
+                  : h('li', null, 'Compose, puis lance la traduction d’appel de ton téléphone, s’il en a une (Pixel 10, Galaxy récents). Sinon, prends « Claude parle ».'),
                 h('li', null, 'Attends la fin de l’annonce, puis lis ces phrases en anglais, une à la fois.')), callBtn,
               h('div', null, lines.concat(EXTRA).map(l => line(l, false)))]
           : mode === 'voice' ? [

@@ -2,6 +2,11 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v49 · contrat v14 — 29/12/2026
+- « Appeler » : « Claude parle » remplace « Je parle » au Japon. Tabi prépare une consigne (lieu, demande, limites) à coller dans Claude ; en mode vocal, à côté d'un autre téléphone en haut-parleur, Claude parle japonais au commerçant et demande en français quand il faut trancher.
+- « Autre » : la demande s'écrit en français et passe par Claude. La traduction d'appel du téléphone n'est plus proposée qu'hors du Japon.
+- Changer de motif ne fait plus changer de façon d'appeler.
+
 ## v48 · contrat v14 — 29/12/2026
 - « Appeler » au Japon : « L'accueil appelle » passe en premier et par défaut. « Je parle » (traduction par le téléphone) passe en dernier avec un avertissement : essai réel trop lent et mal compris.
 

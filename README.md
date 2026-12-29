@@ -112,7 +112,7 @@ Code : `pratique.js`, chargé à part comme `listes.js`. Texte libre et photos s
 
 ## Appeler (v47)
 
-Code : `appel.js`, chargé à part comme `pratique.js`. Bouton « 📞 Appeler » dans la fiche d'une étape ou d'une réservation. Sans serveur ni clé : Tabi prépare le script (français, anglais, japonais), le téléphone appelle par un lien `tel:` et, s'il sait le faire, interprète l'appel ([Voice Translate du Pixel 10](https://support.google.com/pixelphone/answer/16477051), entre l'anglais et le japonais). Autres modes, au Japon : synthèse vocale `ja-JP` du navigateur, ou écran à montrer à l'accueil. Hors du Japon : script en anglais seulement. L'appel n'est jamais lancé sans un geste. Données : `phone` et `note`, déjà au contrat.
+Code : `appel.js`, chargé à part comme `pratique.js`. Bouton « 📞 Appeler » dans la fiche d'une étape ou d'une réservation. Sans serveur ni clé. Au Japon : écran en japonais à montrer à l'accueil (par défaut) ; « Claude parle » (v49), consigne à coller dans Claude, dont le mode vocal mène l'échange à côté d'un autre téléphone en haut-parleur ; « Tabi parle », synthèse vocale `ja-JP` du navigateur. Hors du Japon : Claude, ou script en anglais. La traduction d'appel du Pixel 10 a été essayée le 29/12/2026 et retirée au Japon (trop lente, mal comprise). L'appel n'est jamais lancé sans un geste. Données : `phone` et `note`, déjà au contrat.
 
 ## Identité graphique (v21)
 
