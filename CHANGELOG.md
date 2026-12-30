@@ -2,6 +2,10 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v50 · contrat v14 — 30/12/2026
+- Liens cliquables : le « Lien de réservation » d'une étape s'ouvre depuis sa fiche et depuis celle de la réservation liée (avant, il n'apparaissait qu'en frise détaillée). Bouton « Réserver ↗ », ou « Lien de réservation ↗ » une fois réservé.
+- Les adresses web écrites dans une note, les détails d'une réservation, une suggestion ou une note pratique deviennent cliquables. Données inchangées.
+
 ## v49 · contrat v14 — 29/12/2026
 - « Appeler » : « Claude parle » remplace « Je parle » au Japon. Tabi prépare une consigne (lieu, demande, limites) à coller dans Claude ; en mode vocal, à côté d'un autre téléphone en haut-parleur, Claude parle japonais au commerçant et demande en français quand il faut trancher.
 - « Autre » : la demande s'écrit en français et passe par Claude. La traduction d'appel du téléphone n'est plus proposée qu'hors du Japon.

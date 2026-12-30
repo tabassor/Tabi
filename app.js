@@ -25,6 +25,19 @@ function h(tag, attrs, ...kids){
   for (const c of kids.flat(Infinity)){ if (c == null || c === false) continue; el.append(c instanceof Node ? c : document.createTextNode(String(c))); }
   return el;
 }
+// v50 : adresses web cliquables. rich(texte) rend le texte avec ses liens ; seuls http(s):// et www. sont reconnus.
+const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"«»“”、。，（）「」【】]+/gi;
+const trimUrl = u => { for (;;){ const c = u.slice(-1); if (/[.,;:!?…'’*\]}]/.test(c) || (c === ')' && u.split(')').length > u.split('(').length)) u = u.slice(0, -1); else return u; } };
+const webUrl = u => { u = String(u || '').trim(); if (/^www\./i.test(u)) u = 'https://' + u; try { return /^https?:$/.test(new URL(u).protocol) ? u : null; } catch { return null; } };
+const webLink = (u, label, cls) => h('a', { class: cls || 'lien', href: webUrl(u), target: '_blank', rel: 'noopener', onclick: e => e.stopPropagation() }, label || u);
+function rich(text){
+  const s = String(text ?? ''), out = []; let i = 0;
+  for (const m of s.matchAll(URL_RE)){ const u = trimUrl(m[0]); if (!webUrl(u)) continue; out.push(s.slice(i, m.index), webLink(u)); i = m.index + u.length; }
+  out.push(s.slice(i)); return out.filter(x => x !== '');
+}
+const urlsIn = text => [...new Set([...String(text || '').matchAll(URL_RE)].map(m => trimUrl(m[0])).filter(webUrl))];
+// Bouton vers le site de réservation d'une étape (champ « Lien de réservation »)
+const bookingLink = (p, reserved) => p && webUrl(p.bookingUrl) ? webLink(p.bookingUrl, reserved || p.booking === 'done' ? 'Lien de réservation ↗' : 'Réserver ↗', 'btn') : null;
 const LS = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} } };
 // Suggestions : proposées par Claude (sans suggestedBy) ou par l'un de nous (suggestedBy = prénom).
 const suggBy = p => p.suggestedBy || 'Claude';
@@ -2077,13 +2090,14 @@ function openPlace(id, opts){
           p.addedDuring ? h('span', { class: 'chip warn' }, 'Ajouté en route') : null),
         p.pin ? h('div', { class: 'muted small' }, '📍 Pointé sur place le ' + fmtDay(isoDay(new Date(p.pin.at))) + ' à ' + fmtTime(p.pin.at) + (p.pin.acc ? ' · précision ± ' + Math.round(p.pin.acc) + ' m' : '')) : null,
         p.pin ? h('div', null, h('button', { class: 'btn' + (p.toIdentify ? ' primary' : ''), type: 'button', onclick: () => { close(); openIdentify(id); } }, p.toIdentify ? 'Identifier ce lieu' : 'Changer le lieu associé')) : null,
-        p.note ? h('div', { class: 'muted' }, p.note) : null,
+        p.note ? h('div', { class: 'muted' }, rich(p.note)) : null,
         isNewYear(p.day) && NY_KINDS.has(p.kind) && !linked.length ? h('div', { class: 'banner warn small' }, 'Nouvel An : beaucoup de lieux ferment ou réduisent leurs horaires du 29/12 au 3/01. Vérifie avant d’y aller.') : null,
         h('div', { class: 'row' },
           h('button', { class: 'btn' + (p.status === 'visited' ? '' : ' primary'), type: 'button', onclick: () => toggleVisit(p) }, p.status === 'visited' ? 'Retirer le tampon' : 'Tamponner : visité'),
           p.status === 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => askStampTime(id) }, 'Modifier l’heure du tampon') : null,
           p.status !== 'visited' ? h('button', { class: 'btn', type: 'button', onclick: () => save({ id, status: p.status === 'skipped' ? 'planned' : 'skipped' }) }, p.status === 'skipped' ? 'Remettre au programme' : 'Pas fait') : null,
           h('a', { class: 'btn', href: placeUrl(p), target: '_blank', rel: 'noopener' }, trk(p) ? 'Google Maps : départ' : 'Google Maps'),
+          bookingLink(p, linked.some(b => !b.cancelled)),
           addrButton(addrInfo(p, linked[0])),
           AP ? safe(() => AP.button({ placeId: id, bookingId: linked[0] && linked[0].id }), 'appel') : null,
           p.status !== 'suggested' ? YM.button({ placeId: id }) : null,
@@ -2146,7 +2160,7 @@ function openPlace(id, opts){
 async function swapOrder(a, b){ const oa = a.order ?? 0, ob = b.order ?? 0; await save({ id: a.id, order: oa === ob ? ob + 0.5 : ob }); await save({ id: b.id, order: oa }); }
 
 /* ---- notes, photos ---- */
-const noteEl = n => h('div', { class: 'note' }, h('div', null, n.text), h('div', { class: 'by' }, (n.by || n.updatedBy || '') + (n.at ? ' · ' + fmtDay(isoDay(new Date(n.at))) + ' ' + fmtTime(n.at) : '') + (n._pending ? ' · non synchronisé' : '')));
+const noteEl = n => h('div', { class: 'note' }, h('div', null, rich(n.text)), h('div', { class: 'by' }, (n.by || n.updatedBy || '') + (n.at ? ' · ' + fmtDay(isoDay(new Date(n.at))) + ' ' + fmtTime(n.at) : '') + (n._pending ? ' · non synchronisé' : '')));
 function noteForm(link){
   const f = h('form', { class: 'row', style: 'flex-wrap:nowrap;align-items:flex-end', onsubmit: async e => {
     e.preventDefault(); const ta = f.querySelector('textarea'); const text = ta.value.trim(); if (!text) return; ta.blur(); ta.value = '';
@@ -2466,9 +2480,10 @@ function openBooking(id){
         b.address ? h('div', null, b.address) : null, b.addressJa ? h('div', { lang: 'ja' }, b.addressJa) : null,
         b.phone ? h('a', { class: 'mono', href: 'tel:' + b.phone.replace(/[^\d+]/g, '') }, '☎ ' + b.phone) : null,
         b.kind === 'hotel' && (b.time || b.checkinUntil) ? h('div', { class: 'mono small' }, 'Arrivée ' + (b.time ? 'dès ' + b.time : '') + (b.checkinUntil ? ' · au plus tard ' + b.checkinUntil : '')) : null,
-        b.details ? h('div', { class: 'muted' }, b.details) : null,
+        b.details ? h('div', { class: 'muted' }, rich(b.details)) : null,
         h('div', { class: 'row' },
           b.address || place ? h('a', { class: 'btn', href: place ? placeUrl(place) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.address), target: '_blank', rel: 'noopener' }, 'Google Maps') : null,
+          bookingLink(place, !b.cancelled),
           addrButton(addrInfo(place, b)),
           AP && !b.cancelled ? safe(() => AP.button({ bookingId: id }), 'appel') : null,
           !b.cancelled && (b.kind !== 'transport' || b.yamato) ? YM.button({ bookingId: id }) : null,
@@ -2551,7 +2566,7 @@ function viewIdeas(){
     h('div', { class: 'panel' }, ideas.length ? h('div', { class: 'stops' }, ideas.map(p => h('div', { class: 'stop' }, h('span'),
       h('div', { class: 'stamp', style: 'border-style:dotted' }, '＋'),
       h('div', { class: 'body', onclick: () => openPlace(p.id), role: 'button', tabindex: '0' }, h('div', { class: 'name' }, p.name),
-        h('div', { class: 'meta' }, kindChip(p.kind), p.city ? h('span', { class: 'muted small' }, p.city) : null, p.note ? h('span', { class: 'muted small' }, p.note) : null)),
+        h('div', { class: 'meta' }, kindChip(p.kind), p.city ? h('span', { class: 'muted small' }, p.city) : null, p.note ? h('span', { class: 'muted small' }, rich(p.note)) : null)),
       h('select', { 'aria-label': 'Planifier ' + p.name, id: 'plan-' + p.id, style: 'width:auto;max-width:130px', onchange: async e => { const d = e.target.value; if (!d) return; e.target.blur(); await save({ id: p.id, day: d, order: nextOrder(d, p.time, p.id), addedDuring: duringTrip(d) }, 'Planifié le ' + fmtDay(d)); } },
         h('option', { value: '' }, 'Planifier…'), tripDays().map(d => h('option', { value: d }, fmtDay(d))))))) :
       h('div', { class: 'empty' }, h('h3', null, 'Pas encore d’idées'), h('span', null, 'Note ici ce qui te tente sans date précise. Sur la carte du jour, « Voir les idées » les affiche pour repérer ce qui est proche.'))),
@@ -2641,7 +2656,7 @@ function viewClaude(){
       h('div', { class: 'spread' }, h('button', { class: 'linkish', type: 'button', onclick: () => openPlace(p.id), title: 'Ouvrir la fiche' }, h('strong', null, p.name)), kindChip(p.kind)),
       h('div', { class: 'small' }, h('span', { class: 'chip' + (p.suggestedBy ? ' solid' : '') }, mySugg(p) ? 'Ta suggestion · en attente' : 'De ' + suggBy(p)),
         h('span', { class: 'muted' }, ' ' + [p.city, p.day ? 'pour le ' + fmtDay(p.day) : 'sans date'].filter(Boolean).join(' · '))),
-      p.note ? h('div', { class: 'muted', style: 'font-size:13.5px' }, p.note) : null,
+      p.note ? h('div', { class: 'muted', style: 'font-size:13.5px' }, rich(p.note)) : null,
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => openPlace(p.id) }, 'Voir la fiche')),
       suggActions(p, day)))) :
       h('div', { class: 'panel empty' }, h('span', null, 'Aucune suggestion en attente.')),
@@ -2795,7 +2810,7 @@ import('./trajet.js').then(m => { TJ = m.installTrajet({ h, S, M, live, all, boo
   .catch(e => console.warn('Tabi trajet', e));
 import('./listes.js').then(m => { LI = m.installListes({ h, S, all, live, save, toast, uid, meName, trip, todayIso, fmtDay, fmtTime, isoDay, openSheet, sheetHead, LS, syncNow }); renderAll(); })
   .catch(e => console.warn('Tabi listes', e));
-import('./pratique.js').then(m => { PR = m.installPratique({ h, S, all, live, save, toast, meName, openSheet, sheetHead, addMediaFile, mediaUrl, fmtDay, fmtTime, isoDay }); renderAll(); })
+import('./pratique.js').then(m => { PR = m.installPratique({ h, urlsIn, webLink, S, all, live, save, toast, meName, openSheet, sheetHead, addMediaFile, mediaUrl, fmtDay, fmtTime, isoDay }); renderAll(); })
   .catch(e => console.warn('Tabi pratique', e));
 import('./appel.js').then(m => { AP = m.installAppel({ h, S, LS, live, save, toast, uid, meName, openSheet, sheetHead, fmtDay, todayIso, placeUrl,
   isJapan: (p, b) => { const a = safe(() => nearAnchor(p, b), 'appel'); return a ? a.ja : JA_RE.test([p, b].map(x => x ? (x.nameJa || '') + (x.name || x.title || '') : '').join('')) || /^(\+81|0\d{1,4}-)/.test((p && p.phone) || (b && b.phone) || ''); } }); renderAll(); })

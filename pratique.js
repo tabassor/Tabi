@@ -28,7 +28,7 @@ const CSS = `
 export const memoId = link => 'memo-' + (link.placeId || link.bookingId);
 
 export function installPratique(X){
-  const { h, S, all, live, save, toast, meName, openSheet, sheetHead, addMediaFile, mediaUrl, fmtDay, fmtTime, isoDay } = X;
+  const { h, S, all, live, save, toast, meName, openSheet, sheetHead, addMediaFile, mediaUrl, fmtDay, fmtTime, isoDay, urlsIn, webLink } = X;
   if (!document.getElementById('pm-css')) document.head.append(h('style', { id: 'pm-css' }, CSS));
 
   const key = link => link.placeId ? ['placeId', link.placeId] : ['bookingId', link.bookingId];
@@ -78,6 +78,8 @@ export function installPratique(X){
     return [
       h('form', { class: 'pm-sec', style: 'display:flex;flex-direction:column;gap:6px', onsubmit: async e => { e.preventDefault(); ta.blur(); await setText(link, ta.value); } },
         ta,
+        // v50 : un champ de saisie ne rend pas les liens cliquables, ils sont repris dessous
+        urlsIn && m ? urlsIn(m.text).map(u => h('div', { class: 'small' }, webLink(u))) : null,
         h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, 'Enregistrer'), photoInput(link, ph.length ? 'Ajouter une photo' : 'Photo (casier, place…)'),
           m && m.by ? h('span', { class: 'muted small' }, m.by + (m.at ? ' · ' + fmtDay(isoDay(new Date(m.at)), { day: 'numeric', month: 'short' }) + ' ' + fmtTime(m.at) : '') + (m._pending ? ' · non synchronisé' : '')) : null)),
       ph.length ? (big
