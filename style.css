@@ -111,6 +111,10 @@ textarea{min-height:70px;resize:vertical}
 .results{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .results button{text-align:left;border:0;border-top:1px solid var(--line);background:var(--surface);padding:8px 10px;font-size:13.5px}
 .results button:first-child{border-top:0}
+.results.spots{max-height:46vh;overflow-y:auto;overscroll-behavior:contain}
+.results.spots button{flex:none}
+.results .spot-g{padding:10px 10px 5px;border-top:1px solid var(--line)}
+.results .spot-g:first-child{border-top:0}
 
 /* barre du bas */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}

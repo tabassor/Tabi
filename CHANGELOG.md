@@ -2,6 +2,10 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v52 · contrat v15 — 30/12/2026
+- « Ajouter un lieu » : à côté de « Chercher », « Déjà dans le voyage » liste les hôtels, étapes, rendez-vous et gares du voyage, l'hôtel de la journée en premier, avec un filtre. Pratique pour un passage à l'hôtel. Fonctionne sans réseau.
+- L'étape créée reprend position, adresse (japonaise comprise), téléphone et lien ; l'étape d'origine ne change pas. Données inchangées (contrat v15).
+
 ## v51 · contrat v15 — 30/12/2026
 - Listes libres : « + Nouvelle liste » (cadeaux à rapporter, courses…), partagées et cochables comme « Maison » et « Valises ». Renommer ou supprimer une liste en bas du panneau.
 - La carte « Listes » reste en haut de Journée et d'Itinéraire pendant tout le voyage ; une liste de départ finie la quitte.

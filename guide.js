@@ -16,7 +16,7 @@ export function installGuide(X){
         ['Claude', 'poser une question, décider des suggestions.']],
       tip: 'Ce que tu ajoutes arrive chez les autres à la synchronisation suivante (bouton en haut à gauche).' },
     { icon: 'jour', title: 'Ajouter un lieu à une journée',
-      text: 'Dans Journée, choisis le jour en haut, puis « Ajouter un lieu ». Tape le nom et touche « Chercher » : la position, la ville et le type se remplissent.',
+      text: 'Dans Journée, choisis le jour en haut, puis « Ajouter un lieu ». Tape le nom et touche « Chercher » : la position, la ville et le type se remplissent. « Déjà dans le voyage » reprend un hôtel, une gare ou une étape.',
       tip: 'Introuvable ? Colle le lien « Partager » de Google Maps, ou « Placer sur la carte ». « Idée (sans date) » le garde sous le coude. Coche « Le suggérer aux autres » pour leur laisser la décision.',
       show: { view: 'jour', text: 'Ajouter un lieu' } },
     { icon: 'jour', title: 'Tamponner une étape',

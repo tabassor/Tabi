@@ -108,6 +108,10 @@ Code : `listes.js`, chargé à part (comme `guide.js`) : s'il manque ou plante, 
 
 Listes libres (v51, contrat v15) : « + Nouvelle liste » dans le panneau, `kind: "voyage"`. Renommer et supprimer en bas du panneau, pour toutes les listes. Une fois parti, elles passent devant les listes de départ, et la carte « Listes » reste affichée jusqu'à la fin du voyage, même sans liste, pour pouvoir en créer une.
 
+## Reprendre un lieu du voyage (v52)
+
+« Ajouter un lieu » › « Déjà dans le voyage » (`tripSpots` dans `app.js`) : hôtel de la journée, étapes du jour, autres hôtels, puis le reste. Une nouvelle étape `place` est créée, sans lien avec l'originale : ni réservation, ni note, ni statut, ni photo recopiés. Les suggestions et les idées sans date ne sont pas listées.
+
 ## Note pratique (v31)
 
 Code : `pratique.js`, chargé à part comme `listes.js`. Texte libre et photos sur n'importe quelle étape (lieu, rendez-vous, hôtel) : place de parking, numéro de chambre, code de consigne, casier aux bains. Affichée sur la carte de l'étape dans la journée (bloc jaune メモ, deux vignettes) ; un toucher ouvre la note avec les photos en grand. Saisie en tête de la fiche du lieu ou de la réservation. Données : `memo` + `media` `role: "pratique"` (contrat v8).

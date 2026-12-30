@@ -1869,19 +1869,67 @@ function kindFromOsm(r){
   const c = r.category || r.class || '', t = r.type || '';
   return kindFromOsmTags({ [c]: t });
 }
+// v52 : lieux déjà dans le voyage (hôtels, étapes datées, rendez-vous, gares d'un transport), à reprendre pour une nouvelle étape.
+// Rangés : hôtel de la nuit, puis étapes du jour choisi, puis le reste du voyage dans l'ordre des dates. Un même lieu n'apparaît qu'une fois.
+const COPIED = ['nameJa', 'addressJa', 'phone', 'lieuId', 'tabelogUrl', 'tabelogScore', 'private'];
+const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function tripSpots(day){
+  const out = [];
+  const add = (x, group, when) => {
+    if (!x.name) return;
+    const k = plain(x.name);
+    const same = out.find(o => plain(o.name) === k ? !hasPos(o) || !hasPos(x) || dist(o, x) < 300 : o.kind === 'hotel' && x.kind === 'hotel' && hasPos(o) && hasPos(x) && dist(o, x) < 60);
+    if (same){ for (const f of COPIED) if (same[f] == null && x[f] != null) same[f] = x[f]; return; }
+    out.push({ ...x, group, when });
+  };
+  const fromBooking = b => { const p = live(b.placeId), a = addrInfo(p, b), pos = hasPos(p) ? p : b;
+    return { name: b.title, kind: KINDS[b.kind] ? b.kind : 'autre', city: a.city, address: a.address, nameJa: a.nameJa, addressJa: a.addressJa, phone: a.phone,
+      lat: num(pos.lat), lng: num(pos.lng), coordSource: hasPos(pos) ? pos.coordSource || 'estime' : null, mapsUrl: (p && p.mapsUrl) || null, googlePlaceId: (p && p.googlePlaceId) || null,
+      lieuId: (p && p.lieuId) || null, private: b.private || (p && p.private) || null }; };
+  const steps = d => placesOf(d).filter(p => p.status !== 'suggested').forEach(p => {
+    const t = TJ && safe(() => TJ.of(p), 'trajet'), g = d === day ? 'Étapes de cette journée' : 'Ailleurs dans le voyage';
+    if (t) [t.a, t.b].forEach(q => add({ name: q.name, kind: 'transport', lat: q.lat, lng: q.lng, coordSource: 'carte', googlePlaceId: q.googlePlaceId || null,
+      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=' + q.lat + ',' + q.lng + (q.googlePlaceId ? '&query_place_id=' + encodeURIComponent(q.googlePlaceId) : '') }, g, d));
+    else add(p, g, d);
+  });
+  const stays = hotelStays().sort((x, y) => x.from.localeCompare(y.from));
+  if (day) stays.filter(s => s.from <= day && day <= s.to).forEach(s => add(fromBooking(s.b), 'Hôtel de cette journée', s.from));
+  const days = tripDays(), rdv = d => bookingsOf(d).filter(inRoute).forEach(b => add(fromBooking(b), d === day ? 'Étapes de cette journée' : 'Ailleurs dans le voyage', d));
+  if (day){ steps(day); rdv(day); }
+  stays.forEach(s => add(fromBooking(s.b), 'Autres hôtels', s.from));
+  days.filter(d => d !== day).forEach(d => { steps(d); rdv(d); });
+  return out;
+}
 function openPlaceForm(init){
   // l'état du formulaire est gardé ici : il survit aux rafraîchissements de la fiche
   // init.asLieu : même formulaire (recherche Google / OpenStreetMap, carte, lien) pour repérer un lieu de la bibliothèque
   const asLieu = !!init.asLieu;
-  const st = { results: null, searching: false, picked: null, dups: null, dupOk: false,
+  const st = { results: null, searching: false, picked: null, dups: null, dupOk: false, from: 'search', copy: null, q: '',
     v: { name: init.name || '', kind: init.kind || (asLieu ? 'vue' : 'visite'), day: init.day || '', time: '', city: '', address: '', link: '', note: '',
       source: init.source || '', by: init.by || meName(), lived: init.lived || '', livedDate: init.livedDate || todayIso(), suggest: !!init.suggest },
     coords: num(init.lat) != null ? { lat: init.lat, lng: init.lng, coordSource: init.coordSource || 'carte' } : null };
   const bind = k => ({ id: 'pf-' + k, name: k, value: st.v[k], oninput: e => { st.v[k] = e.target.value; }, onchange: e => { st.v[k] = e.target.value; } });
   st.session = uid() + uid();
   const biasPoint = () => { const d = init.day || currentDay(); const ps = d ? daySeq(d).seq.filter(hasPos) : []; const p = ps[ps.length - 1] || places().find(hasPos) || hotelStays().map(hotelAnchor).find(hasPos); return p ? { lat: p.lat, lng: p.lng } : { lat: 35.68, lng: 139.76 }; };
+  // reprendre un lieu du voyage : une nouvelle étape, avec sa position, son adresse et son lien ; l'étape d'origine ne change pas
+  const pickSpot = x => {
+    st.copy = x; st.results = null; st.picked = null; st.v.link = '';
+    st.coords = hasPos(x) ? { lat: x.lat, lng: x.lng, coordSource: x.coordSource || 'carte' } : null;
+    Object.assign(st.v, { name: x.name, kind: KINDS[x.kind] ? x.kind : 'visite', city: x.city || '', address: x.address || '' });
+    st.gid = x.googlePlaceId || null; st.mapsUrl = x.mapsUrl || null;
+    document.activeElement && document.activeElement.blur(); S.sheet.render();
+    const sh = document.querySelector('#sheetRoot .sheet'); if (sh) sh.scrollTop = 0;
+  };
+  const spotList = () => {
+    const words = plain(st.q).split(/\s+/).filter(Boolean);
+    const l = tripSpots(st.v.day || null).filter(x => { const t = plain([x.name, x.nameJa, x.city, x.address, KINDS[x.kind]].join(' ')); return words.every(w => t.includes(w)); });
+    if (!l.length) return [h('div', { class: 'muted small', style: 'padding:8px 10px' }, 'Aucun lieu du voyage ne correspond.')];
+    let g = null; return l.flatMap(x => { const head = x.group !== g ? h('div', { class: 'eyebrow spot-g' }, g = x.group) : null;
+      return [head, h('button', { type: 'button', onclick: () => pickSpot(x) }, h('strong', null, x.name), h('span', { class: 'chip', style: 'margin-left:6px' }, KINDS[x.kind] || 'Autre'),
+        h('div', { class: 'muted small' }, [x.when && x.when !== st.v.day ? fmtDay(x.when) : '', x.city || x.address || ''].filter(Boolean).join(' · ')))].filter(Boolean); });
+  };
   const pickGoogle = async r => {
-    st.searching = true; S.sheet.render();
+    st.copy = null; st.from = 'search'; st.searching = true; S.sheet.render();
     try {
       bumpG('det'); const d = await googlePlace(gKey(), r.id, st.session);
       st.coords = { lat: +(+d.lat).toFixed(6), lng: +(+d.lng).toFixed(6), coordSource: 'google' };
@@ -1892,7 +1940,7 @@ function openPlaceForm(init){
   };
   const pick = r => {
     if (r.src === 'g') return pickGoogle(r);
-    r = r.raw; st.gid = null; st.mapsUrl = null;
+    r = r.raw; st.gid = null; st.mapsUrl = null; st.copy = null; st.from = 'search';
     const a = r.address || {};
     st.coords = { lat: +(+r.lat).toFixed(6), lng: +(+r.lon).toFixed(6), coordSource: 'osm' };
     st.v.name = r.name || r.display_name.split(',')[0];
@@ -1940,9 +1988,12 @@ function openPlaceForm(init){
     }
     st.searching = false; S.sheet && S.sheet.render();
   }
+  const canCopy = !asLieu && !st.coords && !init.name && tripSpots(null).length > 0;
   openSheet(close => {
+    const listing = canCopy && st.from === 'trip' && !st.copy;
     const f = h('form', { class: 'form', onsubmit: async e => {
       e.preventDefault();
+      if (listing){ toast('Choisis un lieu dans la liste.'); return; }
       const v = st.v; const name = v.name.trim();
       if (!name){ toast('Donne un nom au lieu.'); return; }
       const c = parseCoords(v.link.trim());
@@ -1957,7 +2008,8 @@ function openPlaceForm(init){
       }
       const day = v.day || null;
       document.activeElement && document.activeElement.blur();
-      await save({ id: uid(), type: 'place', name, kind: v.kind || 'visite', day, time: v.time || null,
+      const extra = {}; if (st.copy && !c) for (const f of COPIED) if (st.copy[f] != null) extra[f] = st.copy[f];
+      await save({ id: uid(), type: 'place', ...extra, name, kind: v.kind || 'visite', day, time: v.time || null,
         city: v.city.trim() || null, address: v.address.trim() || null,
         lat: coords ? coords.lat : null, lng: coords ? coords.lng : null, coordSource: coords ? coords.coordSource : null,
         mapsUrl: /^https?:\/\//.test(v.link.trim()) ? v.link.trim() : (st.mapsUrl || null), googlePlaceId: st.gid || null, order: v.suggest ? null : nextOrder(day, v.time || null), status: v.suggest ? 'suggested' : 'planned', addedDuring: v.suggest ? null : duringTrip(day),
@@ -1967,28 +2019,36 @@ function openPlaceForm(init){
       close();
       if (day && !v.suggest){ S.day = day; M.sig = ''; refreshDayLegs(day); }
     } },
-      h('label', { class: 'f' }, 'Nom ou adresse du lieu', h('div', { class: 'row', style: 'flex-wrap:nowrap' },
+      canCopy ? h('div', { class: 'seg-row', role: 'group', 'aria-label': 'Où prendre le lieu' }, [['search', 'Chercher'], ['trip', 'Déjà dans le voyage']].map(([k, t]) =>
+        h('button', { class: 'seg' + (st.from === k ? ' on' : ''), type: 'button', 'aria-pressed': String(st.from === k), onclick: () => { st.from = k; st.results = null; document.activeElement && document.activeElement.blur(); S.sheet.render(); } }, t))) : null,
+      listing ? h('label', { class: 'f' }, 'Lieu du voyage', h('input', { type: 'search', id: 'pf-q', placeholder: 'Filtrer : hôtel, gare, nom…', autocomplete: 'off', value: st.q,
+        onkeydown: e => { if (e.key === 'Enter') e.preventDefault(); }, oninput: e => { st.q = e.target.value; const b = e.target.form.querySelector('.spots'); if (b) b.replaceChildren(...spotList()); } })) : null,
+      listing ? h('div', { class: 'results spots' }, spotList()) : null,
+      listing ? null : h('label', { class: 'f' }, 'Nom ou adresse du lieu', h('div', { class: 'row', style: 'flex-wrap:nowrap' },
         h('input', { type: 'text', required: true, placeholder: 'Ex. Fushimi Inari Taisha', autocomplete: 'off', ...bind('name'),
           onkeydown: e => { if (e.key === 'Enter' && !st.coords){ e.preventDefault(); search(); } } }),
         h('button', { class: 'btn', type: 'button', disabled: !S.online ? true : null, onclick: search }, 'Chercher'))),
+      st.copy ? h('div', { class: 'banner' }, '✓ Repris du voyage', st.v.address ? ' · ' + st.v.address.slice(0, 110) : '',
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { st.copy = null; st.coords = null; st.gid = null; st.mapsUrl = null; Object.assign(st.v, { name: '', address: '', city: '', kind: 'visite' }); st.from = 'trip'; S.sheet.render(); } }, 'Changer')) : null,
       st.searching ? h('div', { class: 'row muted small' }, h('span', { class: 'spin' }), 'Recherche…') : null,
       st.results ? (st.results.length ? h('div', { class: 'results' }, st.results.map(r => h('button', { type: 'button', onclick: () => pick(r) },
           h('strong', null, r.name), h('span', { class: 'chip', style: 'margin-left:6px' }, KINDS[r.src === 'g' ? kindFromGoogle(r.types) : r.kind]), h('div', { class: 'muted small' }, r.sub))),
           h('div', { class: 'muted small', style: 'padding:4px 10px;text-align:right' }, { google: 'Résultats Google', 'google+osm': 'Rien chez Google · résultats OpenStreetMap', osm: 'Résultats OpenStreetMap', photon: 'Résultats OpenStreetMap (Photon)' }[st.engine] || ''))
         : h('div', { class: 'muted small' }, 'Aucun résultat. Essaie le nom en anglais ou en japonais, colle un lien Google Maps, ou place le lieu sur la carte.')) : null,
       st.results && st.gErr ? h('div', { class: 'small warn-t' }, 'Recherche Google indisponible : ' + st.gErr + '.') : null,
-      st.coords ? h('div', { class: 'banner' }, '✓ Position trouvée', st.picked ? ' · ' + st.v.address.slice(0, 110) : ' (' + st.coords.lat.toFixed(5) + ', ' + st.coords.lng.toFixed(5) + ')',
+      st.copy || listing ? null : st.coords ? h('div', { class: 'banner' }, '✓ Position trouvée', st.picked ? ' · ' + st.v.address.slice(0, 110) : ' (' + st.coords.lat.toFixed(5) + ', ' + st.coords.lng.toFixed(5) + ')',
           h('button', { class: 'btn ghost', type: 'button', onclick: () => { st.coords = null; st.picked = null; S.sheet.render(); } }, 'Effacer'))
         : h('div', { class: 'muted small' }, 'Cherche le lieu pour remplir automatiquement sa position, sa ville et son type.'),
       h('div', { class: 'grid2' },
         h('label', { class: 'f' }, asLieu ? 'Catégorie' : 'Type', h('select', bind('kind'), Object.entries(KINDS).map(([k, l]) => h('option', { value: k, selected: k === st.v.kind ? true : null }, l)))),
         asLieu ? h('label', { class: 'f' }, 'Statut', h('select', { ...bind('lived'), onchange: e => { st.v.lived = e.target.value; S.sheet.render(); } },
             h('option', { value: '', selected: !st.v.lived ? true : null }, 'Repéré (à voir)'), h('option', { value: '1', selected: st.v.lived ? true : null }, 'Vécu (j’y suis allé)')))
-          : h('label', { class: 'f' }, 'Quand', h('select', bind('day'), h('option', { value: '', selected: !st.v.day ? true : null }, 'Idée (sans date)'), tripDays().map(d => h('option', { value: d, selected: d === st.v.day ? true : null }, 'J' + (dayIdx(d) + 1) + ' · ' + fmtDay(d)))))),
+          : h('label', { class: 'f' }, 'Quand', h('select', { ...bind('day'), onchange: e => { st.v.day = e.target.value; if (listing){ e.target.blur(); S.sheet.render(); } } }, h('option', { value: '', selected: !st.v.day ? true : null }, 'Idée (sans date)'), tripDays().map(d => h('option', { value: d, selected: d === st.v.day ? true : null }, 'J' + (dayIdx(d) + 1) + ' · ' + fmtDay(d)))))),
       h('div', { class: 'grid2' },
         asLieu ? (st.v.lived ? h('label', { class: 'f' }, 'Date de la visite', h('input', { type: 'date', ...bind('livedDate') })) : h('label', { class: 'f' }, 'Ajouté par', h('input', { type: 'text', list: 'pf-names', ...bind('by') }), h('datalist', { id: 'pf-names' }, [...new Set([meName(), ...all('lieu').map(x => x.by)].filter(Boolean))].map(n => h('option', { value: n })))))
           : h('label', { class: 'f' }, 'Heure (facultatif)', h('input', { type: 'time', ...bind('time') })),
         h('label', { class: 'f' }, 'Ville / quartier', h('input', { type: 'text', placeholder: 'Kyoto', ...bind('city') }))),
+      st.copy && st.v.day ? h('div', { class: 'muted small' }, 'Sans heure, l’étape se range en fin de journée ; tu peux ensuite la glisser à sa place.') : null,
       st.v.address ? h('label', { class: 'f' }, 'Adresse', h('input', { type: 'text', ...bind('address') })) : null,
       h('label', { class: 'f' }, 'Lien Google Maps ou coordonnées (facultatif)', h('input', { type: 'text', placeholder: 'Lien « Partager » de Google Maps', ...bind('link') })),
       asLieu ? h('label', { class: 'f' }, 'Source de l’idée (facultatif)', h('input', { type: 'text', placeholder: 'Lien Instagram, site, livre…', ...bind('source') })) : null,
