@@ -102,9 +102,11 @@ Code : `guide.js`. Guide en dix fiches, une à la fois (Précédent, Suivant, po
 
 Une suggestion est un `place` en `status: "suggested"`. Claude en dépose (sans `suggestedBy`) ; chacun peut en faire depuis « Ajouter un lieu » › « Le suggérer aux autres » (`suggestedBy` = prénom du compte Google). Elles sont listées dans l'onglet Claude ; la pastille ne compte que celles des autres. Décider note `decidedBy` ; Ignorer et Retirer posent une pierre tombale plutôt que de supprimer le fichier, que seul son propriétaire Drive pourrait mettre à la corbeille.
 
-## Listes de départ (v31)
+## Listes (v31, listes libres v51)
 
 Code : `listes.js`, chargé à part (comme `guide.js`) : s'il manque ou plante, l'appli démarre et l'itinéraire s'affiche sans lui ; chaque appel depuis `app.js` passe par `safe()`. Deux listes rattachées au voyage (« Maison », « Valises »), un fichier `check` par élément (contrat v8). Carte « Listes de départ » en tête de Journée et d'Itinéraire jusqu'au départ (puis tant qu'il reste quelque chose à cocher, jusqu'à la fin du voyage), entrée permanente dans « Voyage et réglages ». Vue « Mes éléments » (ce qui est attribué à la personne choisie, puis ce qui est pour tous ; le prénom du compte Google est reconnu sans tenir compte des accents) et vue « Tout » (responsable modifiable, qui a coché quoi et quand). Compteur par liste. Les prénoms viennent de l'élément `voyageurs` (modifiable en bas du panneau), jamais du code.
+
+Listes libres (v51, contrat v15) : « + Nouvelle liste » dans le panneau, `kind: "voyage"`. Renommer et supprimer en bas du panneau, pour toutes les listes. Une fois parti, elles passent devant les listes de départ, et la carte « Listes » reste affichée jusqu'à la fin du voyage, même sans liste, pour pouvoir en créer une.
 
 ## Note pratique (v31)
 

@@ -1,4 +1,4 @@
-<!-- tabi-readme v14 -->
+<!-- tabi-readme v15 -->
 # Tabi 旅 — dossier de données
 
 Carnet de voyage partagé de la famille. L'appli (https://tabassor.github.io/Tabi/) lit et écrit ce dossier. Code et documentation : https://github.com/tabassor/Tabi
@@ -31,7 +31,7 @@ Champs communs : `id` (chaîne unique **tous types confondus** : un lieu et sa r
 | `recap` | `section` (ouvert, decision, idee), `text`, `by`, `at`, `done` |
 | `lieu` (id = code `TB-XXXXXX`) | bibliothèque de lieux, hors des journées : `name`, `nameJa`, `nameKana` (lecture), `kind`, `lat`, `lng`, `coordSource`, `heading` (direction du regard, degrés), `city`, `country`, `address`, `addressJa`, `seasons` (printemps, ete, automne, hiver), `moments` (matin, journee, doree, soir, nuit), `tags`, `detour` (passage, detour, expres), `access`, `note`, `verdict` (super, bien, bof), `private`, `source` (`url`, `text`, `mediaId`, `at`), `refPhoto`, `by`, `createdAt`, `mergedInto` |
 | `visite` | passage à un lieu : `lieuId`, `n` (numéro, jamais réutilisé), `date`, `time`, `season`, `verdict`, `phrase`, `photo`, `by`, `stepId`, `printedAt`, `printedFormat` (L, 2L, 10x15, 13x18), `formerly` |
-| `checklist` (depuis v8) | liste de départ du voyage : `name` (« Maison », « Valises »), `kind` (`depart`), `order`, `defaultAssignee` (prénom ou `tous`) |
+| `checklist` (depuis v8) | liste du voyage : `name`, `kind` (`depart` : « Maison », « Valises » ; `voyage`, depuis v15 : liste libre, par exemple des cadeaux à rapporter), `order`, `defaultAssignee` (prénom ou `tous`) |
 | `check` (depuis v8) | élément d'une liste, un fichier par élément : `listId` (id de la `checklist`), `label`, `assignee` (prénom ou `tous`), `done`, `doneBy`, `doneAt` (ISO), `order`, `by`, `at` |
 | `travelers` (id `voyageurs`, depuis v8) | `names` : prénoms à qui l'on peut attribuer un élément de liste (prénom du compte Google, pour que « Mes éléments » le reconnaisse) |
 | `memo` (depuis v8) | note pratique d'une étape, une par étape, id `memo-<id de l'étape>` : `placeId` ou `bookingId`, `text`, `by`, `at` ; ses photos sont des `media` de `role: "pratique"` rattachées par le même `placeId` ou `bookingId` |
@@ -89,6 +89,7 @@ Un `agences` = un secteur (id `agences-yamato-<secteur>`, 60 Ko au plus par fich
 - `assignee: "tous"` = pour tout le monde (un seul coche suffit). Absent = `tous`.
 - Retirer un élément : nouvelle version avec `deleted: true` (règle 2), jamais de mise à la corbeille.
 - Une note pratique (`memo`) se lit sur la carte de l'étape dans la journée. Ses photos (`role: "pratique"`) ne sont jamais montrées dans les souvenirs ni dans les photos de l'étape.
+- Liste libre (depuis v15) : `kind: "voyage"`, `id` = `liste-…` unique, `defaultAssignee: "tous"`. L'appli l'affiche jusqu'à la fin du voyage, même tout cochée. Claude peut en créer une si on le lui demande, après avoir vérifié qu'aucune liste du même nom n'existe. Supprimer une liste : `deleted: true` sur la `checklist` seule ; ses éléments ne s'affichent plus. Les fichiers v14 restent lus sans changement.
 - Claude peut ajouter un élément de liste ou corriger un libellé (règle 2) ; il ne coche ni ne décoche jamais à la place de la famille.
 - Les fichiers v7 restent lus sans changement : rien n'a changé dans les autres types.
 

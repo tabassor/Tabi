@@ -1,9 +1,10 @@
-// Tabi — listes de départ (« Maison » à faire avant de partir, « Valises »), rattachées au voyage du dossier Drive.
+// Tabi — listes du voyage : listes de départ (« Maison » à faire avant de partir, « Valises ») et listes libres (cadeaux, courses…).
 // Module à part, chargé séparément par app.js : s'il manque ou plante, l'itinéraire et le reste de l'appli continuent.
 //
 // Données (contrat Drive v8, voir drive-readme.md) : un fichier par élément, pour que deux personnes puissent
 // cocher en même temps sans s'écraser.
-//   checklist : { id, type: "checklist", name, kind: "depart", order, defaultAssignee }   (« tous » ou un prénom)
+//   checklist : { id, type: "checklist", name, kind: "depart" | "voyage", order, defaultAssignee, by, at }   (« tous » ou un prénom)
+//               « voyage » (contrat v15) : liste libre créée dans l'appli, visible jusqu'à la fin du voyage
 //   check     : { id, type: "check", listId, label, assignee, done, doneBy, doneAt, order, by, at }
 //   travelers : { id: "voyageurs", type: "travelers", names: ["…"] }   (les personnes à qui on attribue)
 // Retirer un élément = pierre tombale (`deleted: true`) : marche aussi sur un fichier Drive créé par quelqu'un d'autre.
@@ -31,6 +32,10 @@ const CSS = `
 .dp-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .dp-tabs button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;text-align:left;font-weight:700}
 .dp-tabs button span{display:block;font-family:var(--f-mono);font-size:12px;font-weight:600;color:var(--muted)}
+.dp-tabs button.dp-new{border-style:dashed;background:transparent;color:var(--stamp)}
+.dp-tabs button{min-width:0;overflow-wrap:anywhere}
+.dp-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.dp-form input{min-width:0}
 .dp-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .dp-tabs button[aria-pressed="true"] span{color:inherit;opacity:.8}
 .dp-who{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
@@ -58,7 +63,10 @@ export function installListes(X){
   const { h, S, all, live, save, toast, uid, meName, trip, todayIso, fmtDay, fmtTime, isoDay, openSheet, sheetHead, LS, syncNow } = X;
   if (!document.getElementById('dp-css')) document.head.append(h('style', { id: 'dp-css' }, CSS));
 
-  const lists = () => all('checklist').sort(byOrder);
+  const isTrip = l => l.kind === 'voyage';
+  const started = () => { const t = trip(); return !!(t && t.start && todayIso() > t.start); };
+  // Une fois parti, les listes du voyage passent devant les listes de départ.
+  const lists = () => all('checklist').sort((a, b) => (started() ? isTrip(b) - isTrip(a) : 0) || byOrder(a, b));
   const itemsOf = id => all('check').filter(c => c.listId === id).sort(byOrder);
   // Personnes : l'élément « voyageurs » s'il existe, sinon ceux qu'on voit dans les données (aucun prénom dans le code).
   function people(){
@@ -73,7 +81,10 @@ export function installListes(X){
   const meIn = () => people().find(p => same(p, meName())) || null;
   // Personne affichée dans « Mes éléments » : soi-même (prénom du compte Google) ; on peut regarder les éléments d'un autre
   // le temps du panneau (Lucie qui prépare la valise d'une fille). Si le compte n'est pas reconnu, le choix est retenu sur l'appareil.
-  const ui = { list: LS.get('tabi.listes.liste') || null, mode: LS.get('tabi.listes.vue') || 'moi', edit: null, confirmDel: null, who: null };
+  const ui = { list: LS.get('tabi.listes.liste') || null, edit: null, confirmDel: null, who: null, creating: false, manage: false, confirmList: false };
+  // Vue retenue à part pour les deux sortes de listes : « Mes éléments » au départ, « Tout » pour les listes du voyage.
+  const modeKey = l => isTrip(l) ? 'tabi.listes.vue.voyage' : 'tabi.listes.vue';
+  const modeOf = l => LS.get(modeKey(l)) || (isTrip(l) ? 'tout' : 'moi');
   const known = n => n && people().find(p => same(p, n)) || null;
   const meOrSaved = () => meIn() || known(LS.get('tabi.listes.qui'));
   const who = () => known(ui.who) || meOrSaved();
@@ -97,6 +108,41 @@ export function installListes(X){
     const base = [['maison', 'Maison'], ['valises', 'Valises']];
     for (const [k, n] of base){ if (!lists().some(l => norm(l.name) === k)) await save({ id: 'liste-depart-' + k, type: 'checklist', name: n, kind: 'depart', order: base.findIndex(b => b[0] === k) + 1, defaultAssignee: ALL }); }
     toast('Listes créées');
+  }
+
+  // Nouvelle liste : un nom suffit. Un nom déjà pris ouvre la liste existante plutôt que d'en faire une deuxième.
+  async function createList(name){
+    const n = String(name || '').trim().slice(0, 60); if (!n) return;
+    let l = lists().find(x => same(x.name, n));
+    if (l) toast('Cette liste existe déjà');
+    else l = await save({ id: 'liste-' + uid(), type: 'checklist', name: n, kind: 'voyage', order: Math.max(0, ...lists().map(x => x.order ?? 0)) + 1, defaultAssignee: ALL, by: meName(), at: new Date().toISOString() }, 'Liste « ' + n + ' » créée');
+    ui.creating = false; show(l.id);
+  }
+  function show(id){ ui.list = id; LS.set('tabi.listes.liste', id); ui.edit = null; ui.manage = false; ui.confirmList = false; if (S.sheet) S.sheet.render(); }
+  function newForm(){
+    const inp = h('input', { type: 'text', id: 'dp-newlist', maxlength: '60', placeholder: 'Nom de la liste', enterkeyhint: 'done', 'aria-label': 'Nom de la nouvelle liste' });
+    const go = v => { inp.blur(); if (v.trim()) createList(v); };
+    const ideas = ['Cadeaux', 'Courses', 'À goûter', 'À faire'].filter(n => !lists().some(l => same(l.name, n)));
+    return h('div', { class: 'sec', id: 'dp-create' },
+      h('div', { class: 'eyebrow' }, 'Nouvelle liste'),
+      h('form', { class: 'dp-form', onsubmit: e => { e.preventDefault(); go(inp.value); } }, inp, h('button', { class: 'btn primary', type: 'submit' }, 'Créer')),
+      ideas.length ? h('div', { class: 'dp-who' }, ideas.map(n => h('button', { type: 'button', onclick: () => go(n) }, n))) : null,
+      lists().length ? h('div', null, h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.creating = false; S.sheet.render(); } }, 'Annuler')) : null);
+  }
+  // Renommer ou supprimer la liste affichée. Supprimer = pierre tombale sur la liste ; ses éléments restent dans le Drive.
+  function manageForm(L, n){
+    if (!ui.manage) return h('div', null, h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.manage = true; S.sheet.render(); } }, 'Renommer ou supprimer cette liste'));
+    const inp = h('input', { type: 'text', id: 'dp-rename', maxlength: '60', value: L.name, 'aria-label': 'Nom de la liste' });
+    return h('div', { class: 'sec', style: 'padding:0' },
+      h('form', { class: 'dp-form', onsubmit: async e => { e.preventDefault(); const v = inp.value.trim(); inp.blur();
+        if (v && v !== L.name && lists().some(l => l.id !== L.id && same(l.name, v))) return toast('Une autre liste porte déjà ce nom');
+        ui.manage = false; if (v && v !== L.name) await save({ id: L.id, name: v }, 'Liste renommée'); else S.sheet.render(); } },
+        inp, h('button', { class: 'btn primary', type: 'submit' }, 'Renommer')),
+      h('div', { class: 'row' },
+        ui.confirmList
+          ? h('button', { class: 'btn danger small', type: 'button', onclick: async () => { ui.list = null; ui.manage = false; ui.confirmList = false; await save({ id: L.id, deleted: true }, 'Liste supprimée'); } }, 'Confirmer : supprimer « ' + L.name + ' »' + (n ? ' et ses ' + n + ' élément' + (n > 1 ? 's' : '') : ''))
+          : h('button', { class: 'btn danger small', type: 'button', onclick: () => { ui.confirmList = true; S.sheet.render(); } }, 'Supprimer la liste'),
+        h('button', { class: 'btn ghost small', type: 'button', onclick: () => { ui.manage = false; ui.confirmList = false; S.sheet.render(); } }, 'Annuler')));
   }
 
   function assignSelect(c){
@@ -132,31 +178,35 @@ export function installListes(X){
     const inp = h('input', { type: 'text', id: 'dp-new-' + list.id, placeholder: 'Ajouter un élément…', enterkeyhint: 'done', 'aria-label': 'Nouvel élément' });
     const sel = h('select', { class: 'dp-as', id: 'dp-new-as-' + list.id, 'aria-label': 'Responsable du nouvel élément' },
       [ALL, ...ps].map(o => h('option', { value: o, selected: (o === defAssignee || (o !== ALL && same(o, defAssignee))) ? true : null }, label(o))));
-    const go = async e => { e && e.preventDefault(); const v = inp.value; if (!v.trim()) return; inp.value = ''; await add(list, v, sel.value); setTimeout(() => { const i = document.getElementById('dp-new-' + list.id); if (i) i.focus(); }, 60); };
+    const go = async e => { e && e.preventDefault(); const v = inp.value; if (!v.trim()) return; inp.value = ''; if (document.activeElement) document.activeElement.blur(); // sinon l'affichage attend la fin de la saisie
+      await add(list, v, sel.value); setTimeout(() => { const i = document.getElementById('dp-new-' + list.id); if (i) i.focus(); }, 60); };
     return h('form', { class: 'dp-add', onsubmit: go }, inp, sel, h('button', { class: 'btn primary', type: 'submit' }, 'Ajouter'));
   }
 
   function body(close){
     const ls = lists();
-    if (!ls.length) return [h('div', { class: 'sec' },
-      h('div', null, 'Aucune liste de départ pour ce voyage.'),
-      h('div', null, h('button', { class: 'btn primary', type: 'button', onclick: createLists }, 'Créer les listes « Maison » et « Valises »')))];
+    if (!ls.length) return [newForm(), h('div', { class: 'sec' },
+      h('div', { class: 'muted' }, 'Ou, pour préparer un départ :'),
+      h('div', null, h('button', { class: 'btn', type: 'button', onclick: createLists }, 'Créer les listes « Maison » et « Valises »')))];
     const L = curList(); ui.list = L.id;
     const items = itemsOf(L.id); const pr = progress(items);
-    const w = who(); const ps = people();
+    const w = who(); const ps = people(); const mode = modeOf(L);
+    const setMode = m => { LS.set(modeKey(L), m); S.sheet.render(); };
     const out = [];
     out.push(h('div', { class: 'sec' },
       h('div', { class: 'dp-tabs', role: 'group', 'aria-label': 'Liste' }, ls.map(l => { const p = progress(itemsOf(l.id));
-        return h('button', { type: 'button', 'aria-pressed': String(l.id === L.id), onclick: () => { ui.list = l.id; LS.set('tabi.listes.liste', l.id); ui.edit = null; S.sheet.render(); } },
-          l.name, h('span', null, p.done + '/' + p.total + (p.total && p.done === p.total ? ' ✓' : ''))); })),
+        return h('button', { type: 'button', 'aria-pressed': String(l.id === L.id), onclick: () => { ui.creating = false; show(l.id); } },
+          l.name, h('span', null, p.done + '/' + p.total + (p.total && p.done === p.total ? ' ✓' : ''))); }),
+        h('button', { type: 'button', class: 'dp-new', id: 'dp-add-list', 'aria-expanded': String(ui.creating), onclick: () => { ui.creating = true; S.sheet.render(); setTimeout(() => { const i = document.getElementById('dp-newlist'); if (i) i.focus(); }, 30); } }, '+ Nouvelle liste', h('span', null, 'cadeaux, courses…'))),
+      ui.creating ? newForm() : null,
       h('div', { class: 'dp-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + (pr.total ? Math.round(100 * pr.done / pr.total) : 0) + '%' })),
       h('div', { class: 'spread' },
         h('div', { class: 'seg-row', role: 'group', 'aria-label': 'Vue' },
-          h('button', { type: 'button', class: 'seg' + (ui.mode === 'moi' ? ' on' : ''), 'aria-pressed': String(ui.mode === 'moi'), onclick: () => { ui.mode = 'moi'; LS.set('tabi.listes.vue', 'moi'); S.sheet.render(); } }, 'Mes éléments'),
-          h('button', { type: 'button', class: 'seg' + (ui.mode === 'tout' ? ' on' : ''), 'aria-pressed': String(ui.mode === 'tout'), onclick: () => { ui.mode = 'tout'; LS.set('tabi.listes.vue', 'tout'); S.sheet.render(); } }, 'Tout')),
+          h('button', { type: 'button', class: 'seg' + (mode === 'moi' ? ' on' : ''), 'aria-pressed': String(mode === 'moi'), onclick: () => setMode('moi') }, 'Mes éléments'),
+          h('button', { type: 'button', class: 'seg' + (mode === 'tout' ? ' on' : ''), 'aria-pressed': String(mode === 'tout'), onclick: () => setMode('tout') }, 'Tout')),
         h('button', { class: 'btn ghost small', type: 'button', onclick: () => { syncNow && syncNow(); toast('Mise à jour…'); } }, '↻ Actualiser'))));
 
-    if (ui.mode === 'moi'){
+    if (mode === 'moi'){
       out.push(h('div', { class: 'sec' },
         h('div', { class: 'dp-who', role: 'group', 'aria-label': 'Les éléments de' }, ps.map(p => h('button', { type: 'button', 'aria-pressed': String(same(p, w)), onclick: () => { pick(p); S.sheet.render(); } }, same(p, meName()) ? p + ' (moi)' : p))),
         !w ? h('div', { class: 'banner' }, 'Choisis ton prénom ci-dessus : tes éléments s’afficheront en premier.') : null));
@@ -168,13 +218,14 @@ export function installListes(X){
         h('div', { class: 'eyebrow dp-h' }, 'Pour tous · ' + shared.filter(c => c.done).length + '/' + shared.length),
         shared.length ? h('div', { class: 'dp-list' }, sortDone(shared).map(c => row(c, false))) : h('div', { class: 'muted small' }, 'Rien pour tous.'),
         left === 0 && (own.length + shared.length) ? h('div', { class: 'banner' }, 'Tout est coché de ton côté.') : null,
-        addForm(L, w || L.defaultAssignee || ALL)));
+        addForm(L, (isTrip(L) ? null : w) || L.defaultAssignee || ALL)));
     } else {
       out.push(h('div', { class: 'sec' },
         items.length ? h('div', { class: 'dp-list' }, items.map(c => row(c, true))) : h('div', { class: 'muted' }, 'Liste vide.'),
         addForm(L, L.defaultAssignee || ALL),
         h('div', { class: 'muted small' }, 'Touche un libellé pour le modifier ou le retirer. Plusieurs éléments d’un coup : sépare-les par « ; ».')));
     }
+    out.push(h('div', { class: 'sec' }, manageForm(L, items.length)));
     out.push(h('div', { class: 'sec' }, h('details', null, h('summary', { class: 'eyebrow', style: 'cursor:pointer' }, 'Personnes'),
       peopleForm())));
     return out;
@@ -190,39 +241,39 @@ export function installListes(X){
     return h('div', null, h('div', { class: 'muted small' }, 'Les prénoms à qui on peut attribuer un élément, séparés par des virgules. Le prénom doit être celui du compte Google pour que « Mes éléments » le reconnaisse.'), f);
   }
 
-  function open(listId){
+  function open(listId, creating){
     if (listId){ ui.list = listId; }
-    ui.edit = null; ui.confirmDel = null; ui.who = null;
+    ui.edit = null; ui.confirmDel = null; ui.who = null; ui.creating = !!creating; ui.manage = false; ui.confirmList = false;
     if (syncNow) setTimeout(() => syncNow(), 200);
-    openSheet(close => h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listes de départ' },
-      sheetHead('Listes de départ', close), ...body(close), h('div', { style: 'height:12px' })));
+    openSheet(close => h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Listes' },
+      sheetHead('Listes', close), ...body(close), h('div', { style: 'height:12px' })));
   }
 
   // Carte d'accueil (Journée et Itinéraire) : un geste pour ouvrir les listes.
   function homeCard(){
-    const ls = lists(); if (!ls.length) return null;
     const t = trip(); const td = todayIso();
-    if (t && t.end && td > t.end) return null;
+    if (!t || (t.end && td > t.end)) return null;
+    // Une fois parti, une liste de départ vide ou finie quitte la carte ; les listes du voyage y restent.
+    const ls = lists().filter(l => { if (isTrip(l) || !started()) return true; const p = progress(itemsOf(l.id)); return p.done < p.total; });
     const per = ls.map(l => ({ l, ...progress(itemsOf(l.id)) }));
     const total = per.reduce((s, x) => s + x.total, 0), done = per.reduce((s, x) => s + x.done, 0);
-    if (!total && t && t.start && td > t.start) return null;
-    if (total && done === total && t && t.start && td > t.start) return null;
     const w = meOrSaved();
     const myLeft = w ? all('check').filter(c => !c.done && same(c.assignee, w) && ls.some(l => l.id === c.listId)).length : 0;
-    return h('button', { class: 'dp-card', type: 'button', id: 'dp-home', onclick: () => open(), 'aria-label': 'Ouvrir les listes de départ' },
+    return h('button', { class: 'dp-card', type: 'button', id: 'dp-home', onclick: () => ls.length ? open(ls.some(l => l.id === ui.list) ? null : ls[0].id) : open(null, true), 'aria-label': 'Ouvrir les listes' },
       h('span', { class: 'dp-ic', 'aria-hidden': 'true' }, '✓'),
       h('span', null,
-        h('b', null, 'Listes de départ'),
+        h('b', null, 'Listes'),
+        ls.length ? null : h('span', { class: 'dp-sum' }, 'Cadeaux, courses… : créer une liste'),
         h('span', { class: 'dp-sum' }, per.map(x => h('span', { class: x.total && x.done === x.total ? 'ok' : '' }, x.l.name + ' ', h('b', null, x.done + '/' + x.total))),
           w && myLeft ? h('span', null, 'à ' + w + ' : ', h('b', null, String(myLeft))) : null),
-        h('span', { class: 'dp-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + (total ? Math.round(100 * done / total) : 0) + '%' }))),
+        !total ? null : h('span', { class: 'dp-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + (total ? Math.round(100 * done / total) : 0) + '%' }))),
       h('span', { class: 'leg-go', 'aria-hidden': 'true' }, '›'));
   }
   // Entrée dans « Voyage et réglages » (toujours disponible, même après le départ).
   function tripEntry(){
     const ls = lists();
     const txt = ls.length ? ls.map(l => { const p = progress(itemsOf(l.id)); return l.name + ' ' + p.done + '/' + p.total; }).join(' · ') : 'Aucune liste';
-    return h('div', null, h('div', { class: 'small muted' }, txt), h('div', { style: 'margin-top:6px' }, h('button', { class: 'btn', type: 'button', onclick: () => open() }, 'Ouvrir les listes de départ')));
+    return h('div', null, h('div', { class: 'small muted' }, txt), h('div', { style: 'margin-top:6px' }, h('button', { class: 'btn', type: 'button', onclick: () => open() }, 'Ouvrir les listes')));
   }
   return { open, homeCard, tripEntry, lists, itemsOf, people };
 }

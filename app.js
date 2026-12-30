@@ -2708,7 +2708,7 @@ function openTripSheet(){
   openSheet(close => h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Voyage et réglages' },
     sheetHead('Voyage et réglages', close),
     trip() ? h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Ce voyage'), tripForm(false)) : null,
-    trip() ? h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Listes de départ'),
+    trip() ? h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Listes'),
       LI ? safe(() => LI.tripEntry(), 'listes') : h('span', { class: 'muted small' }, 'Listes indisponibles pour l’instant : recharge l’appli.')) : null,
     h('div', { class: 'sec' }, h('div', { class: 'eyebrow' }, 'Carte Google intégrée'),
       (() => { const f = h('form', { class: 'row', style: 'flex-wrap:nowrap', onsubmit: async e => { e.preventDefault(); const v = f.querySelector('input').value.trim(); f.querySelector('input').blur();

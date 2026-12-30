@@ -2,6 +2,12 @@
 
 Versions de l'appli (`tabi-shell-vN` dans `sw.js`) et du contrat de données (`tabi-readme vN` dans `drive-readme.md`), la plus récente en haut. Reconstitué le 06/12/2026 à partir de l'historique Git et du README ; les numéros de version antérieurs à v24 ne sont pas tous rattachés à un commit.
 
+## v51 · contrat v15 — 30/12/2026
+- Listes libres : « + Nouvelle liste » (cadeaux à rapporter, courses…), partagées et cochables comme « Maison » et « Valises ». Renommer ou supprimer une liste en bas du panneau.
+- La carte « Listes » reste en haut de Journée et d'Itinéraire pendant tout le voyage ; une liste de départ finie la quitte.
+- Corrigé : un élément ajouté avec la touche Entrée n'apparaissait qu'une fois la saisie quittée.
+- Contrat v15 (ajout seul) : `kind: "voyage"` sur une `checklist`.
+
 ## v50 · contrat v14 — 30/12/2026
 - Liens cliquables : le « Lien de réservation » d'une étape s'ouvre depuis sa fiche et depuis celle de la réservation liée (avant, il n'apparaissait qu'en frise détaillée). Bouton « Réserver ↗ », ou « Lien de réservation ↗ » une fois réservé.
 - Les adresses web écrites dans une note, les détails d'une réservation, une suggestion ou une note pratique deviennent cliquables. Données inchangées.
